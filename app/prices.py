@@ -19,7 +19,7 @@ import httpx
 
 from . import db
 
-log = logging.getLogger("brickvault.prices")
+log = logging.getLogger("brickwart.prices")
 API = "https://api.bricklink.com/api/store/v1"
 CURRENCY = os.environ.get("PRICE_CURRENCY", "EUR").upper()
 REFRESH_DAYS = int(os.environ.get("PRICE_REFRESH_DAYS", "30"))

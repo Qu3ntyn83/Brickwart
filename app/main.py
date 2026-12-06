@@ -1,4 +1,4 @@
-"""BrickVault – eine App für alle LEGO-Sammlungen (Home/Verkauf, Konvolut, Sammlung)."""
+"""Brickwart – eine App für alle LEGO-Sammlungen (Home/Verkauf, Konvolut, Sammlung)."""
 import csv
 import datetime as dt
 import hashlib
@@ -70,7 +70,7 @@ async def lifespan(app):
     db.close()
 
 
-app = FastAPI(title="BrickVault", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="Brickwart", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 T = Jinja2Templates(directory=HERE / "templates")
 
@@ -1165,7 +1165,7 @@ def admin_backup(request: Request):
 
 @app.get("/verwaltung/sicherung/{name}")
 def admin_backup_download(name: str):
-    if not re.fullmatch(r"brickvault-\d{4}-\d{2}-\d{2}(-[a-z-]+)?\.db\.gz", name) or not (backup.DIR / name).exists():
+    if not backup.NAME.fullmatch(name) or not (backup.DIR / name).exists():
         raise HTTPException(404)
     return FileResponse(backup.DIR / name, filename=name, media_type="application/gzip")
 

@@ -1,4 +1,4 @@
-"""Import der BrickTracker-Datenbanken (SQLite) in BrickVault.
+"""Import der BrickTracker-Datenbanken (SQLite) in Brickwart.
 
 Aufruf:
   python -m app.importer --home /import/Home.db --konvolut /import/Konvolut.db --sammlung /import/Collection.db
@@ -16,7 +16,7 @@ from urllib.parse import quote
 
 from . import db, felder
 
-# BrickTracker-Standardstatus, die in BrickVault zu "bestätigt" werden statt zu Etiketten
+# BrickTracker-Standardstatus, die in Brickwart zu "bestätigt" werden statt zu Etiketten
 STATUS_SET_OK = {"set komplett", "set is checked"}
 STATUS_FIGS_OK = {"minifiguren komplett", "minifigures are collected"}
 
@@ -201,7 +201,7 @@ def run(paths: dict):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="BrickTracker-Datenbanken nach BrickVault importieren")
+    ap = argparse.ArgumentParser(description="BrickTracker-Datenbanken nach Brickwart importieren")
     ap.add_argument("--home"), ap.add_argument("--konvolut"), ap.add_argument("--sammlung")
     a = ap.parse_args()
     if not (a.home or a.konvolut or a.sammlung):

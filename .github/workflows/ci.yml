@@ -38,10 +38,10 @@ jobs:
           context: .
           push: true
           tags: |
-            ghcr.io/qu3ntyn83/brickvault:latest
-            ghcr.io/qu3ntyn83/brickvault:${{ github.sha }}
+            ghcr.io/qu3ntyn83/brickwart:latest
+            ghcr.io/qu3ntyn83/brickwart:${{ github.sha }}
           labels: |
-            org.opencontainers.image.source=https://github.com/Qu3ntyn83/brickvault
+            org.opencontainers.image.source=https://github.com/Qu3ntyn83/brickwart
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

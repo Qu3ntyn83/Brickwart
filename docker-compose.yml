@@ -1,9 +1,9 @@
 services:
-  brickvault:
-    image: ghcr.io/qu3ntyn83/brickvault:latest
+  brickwart:
+    image: ghcr.io/qu3ntyn83/brickwart:latest
     # Lokal bauen statt Image ziehen: nächste Zeile einkommentieren
     # build: .
-    container_name: brickvault
+    container_name: brickwart
     restart: unless-stopped
     user: "1000:1000"
     ports:
@@ -12,4 +12,4 @@ services:
     environment:
       - TZ=Europe/Berlin
     volumes:
-      - ./data:/data          # Datenbank (brickvault.db), Sicherungen, Katalog, Bilder
+      - ./data:/data          # Datenbank (brickwart.db), Sicherungen, Katalog, Bilder

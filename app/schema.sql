@@ -1,4 +1,4 @@
--- BrickVault – Schema (SQLite). Idempotent: wird bei jedem Start ausgeführt.
+-- Brickwart – Schema (SQLite). Idempotent: wird bei jedem Start ausgeführt.
 
 CREATE TABLE IF NOT EXISTS settings (key text PRIMARY KEY, value text NOT NULL);
 

@@ -1,7 +1,7 @@
 """Händlerangebote für die Wunschliste: die günstigsten Neuware-Angebote je Set, geholt vom Preisvergleich Brickfact.
 
 Quelle ist der öffentliche, schlüssellose MCP-Server von Brickfact (https://mcp.brickfact.com/mcp, Werkzeug get_set_offers).
-Der Dienst ist geteilt und begrenzt, deshalb fragt BrickVault sparsam: jedes Set höchstens einmal am Tag, mit Pause
+Der Dienst ist geteilt und begrenzt, deshalb fragt Brickwart sparsam: jedes Set höchstens einmal am Tag, mit Pause
 zwischen den Anfragen, und bei HTTP 429 wird der Lauf abgebrochen. Direktlinks zum Händler liefert Brickfact nicht,
 verlinkt wird die Vergleichsseite des Sets. Der Lagerbestand ist ungeprüft.
 """
@@ -16,7 +16,7 @@ import httpx
 
 from . import db
 
-log = logging.getLogger("brickvault.angebote")
+log = logging.getLogger("brickwart.angebote")
 URL = os.environ.get("OFFER_URL", "https://mcp.brickfact.com/mcp")
 MARKT = os.environ.get("OFFER_MARKET", "DE").upper()
 STUNDEN = int(os.environ.get("OFFER_REFRESH_HOURS", "20"))        # frühestens nach so vielen Stunden wird ein Set erneut gefragt
@@ -56,7 +56,7 @@ def hole(client, nummer):
     """Angebote für ein Set -> dict mit 'offers' (günstigste zuerst) und 'comparison_url', oder None, wenn Brickfact das Set nicht kennt."""
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
             "params": {"name": "get_set_offers", "arguments": {"set_id": nummer, "market": MARKT, "language": "de"}}}
-    r = client.post(URL, json=body, headers={"Accept": "application/json, text/event-stream", "User-Agent": "BrickVault (private Sammlungsverwaltung)"})
+    r = client.post(URL, json=body, headers={"Accept": "application/json, text/event-stream", "User-Agent": "Brickwart (private Sammlungsverwaltung)"})
     if r.status_code == 429:
         raise Stopp(f"Brickfact bremst (HTTP 429, erneut in {r.headers.get('Retry-After', '?')} s)")
     if r.status_code in (401, 403):
@@ -96,7 +96,7 @@ def test(client=None):
     """
     eigen = client is None
     client = client or httpx.Client(timeout=15)
-    kopf = {"Accept": "application/json, text/event-stream", "User-Agent": "BrickVault (private Sammlungsverwaltung)"}
+    kopf = {"Accept": "application/json, text/event-stream", "User-Agent": "Brickwart (private Sammlungsverwaltung)"}
     try:
         t0 = time.monotonic()
         r = client.post(URL, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, headers=kopf)

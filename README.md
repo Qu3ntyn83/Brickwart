@@ -1,10 +1,10 @@
-# BrickVault
+# Brickwart
 
 Selbst gehostete Verwaltung für LEGO®-Sammlungen: Sets, Teile, Minifiguren, Fehlteile und Wunschliste in einer App,
 aufgeteilt in beliebig viele Sammlungen. Ein Docker-Container, die Daten liegen in einer SQLite-Datei.
-Die Oberfläche ist deutsch.
+Die Oberfläche ist deutsch. Bis Dezember 2026 hieß das Projekt BrickVault.
 
-[![Tests und Image](https://github.com/Qu3ntyn83/BrickVault/actions/workflows/ci.yml/badge.svg)](https://github.com/Qu3ntyn83/BrickVault/actions/workflows/ci.yml)
+[![Tests und Image](https://github.com/Qu3ntyn83/Brickwart/actions/workflows/ci.yml/badge.svg)](https://github.com/Qu3ntyn83/Brickwart/actions/workflows/ci.yml)
 [![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-blue.svg)](LICENSE)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-unterst%C3%BCtzen-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/quentyn83)
 
@@ -50,14 +50,14 @@ Ein Container, kein Datenbankserver: Die Daten liegen als SQLite-Datei im Bind-M
 ### 1. App starten
 
 ```bash
-sudo git clone https://github.com/Qu3ntyn83/BrickVault.git /opt/brickvault && cd /opt/brickvault
+sudo git clone https://github.com/Qu3ntyn83/Brickwart.git /opt/brickwart && cd /opt/brickwart
 sudo cp .env.example .env && sudo nano .env             # APP_PASSWORD setzen
 sudo mkdir -p data && sudo chown -R 1000:1000 data
 sudo docker compose pull && sudo docker compose up -d
 curl -s http://localhost:3030/healthz                   # -> {"ok":true}
 ```
 
-Danach läuft die App unter `http://<server>:3030`. Das Image `ghcr.io/qu3ntyn83/brickvault:latest` baut GitHub Actions
+Danach läuft die App unter `http://<server>:3030`. Das Image `ghcr.io/qu3ntyn83/brickwart:latest` baut GitHub Actions
 bei jedem Push auf `main`, nachdem die Tests durchgelaufen sind. Wer lieber selbst baut, kommentiert in
 `docker-compose.yml` die Zeile `build: .` ein.
 
@@ -79,8 +79,8 @@ mkdir -p ~/bt-export
 sudo sqlite3 /pfad/zu/bricktracker/data/app.db ".backup '$HOME/bt-export/Home.db'"
 sudo chmod a+r ~/bt-export/*.db
 
-cd /opt/brickvault
-sudo docker compose run --rm -v ~/bt-export:/import:ro brickvault \
+cd /opt/brickwart
+sudo docker compose run --rm -v ~/bt-export:/import:ro brickwart \
   python -m app.importer --home /import/Home.db --konvolut /import/Konvolut.db --sammlung /import/Collection.db
 ```
 
@@ -91,11 +91,11 @@ Der Import liest nur, ruft Rebrickable nicht auf und gibt je Sammlung einen Abgl
 Was der Import umsetzt:
 
 Alte Klick-Status und sprechende Tags werden ohne Zutun in Felder umgestellt: direkt nach dem Import und bei jedem
-Start der App, solange noch welche da sind. Davor entsteht die Sicherung `data/backups/brickvault-<Datum>-vor-umstellung.db.gz`.
+Start der App, solange noch welche da sind. Davor entsteht die Sicherung `data/backups/brickwart-<Datum>-vor-umstellung.db.gz`.
 Was umgestellt wurde und welche Widersprüche es gab, steht danach unter **Verwaltung → Felder je Set**. Schlägt die
 Sicherung fehl, passiert nichts und dort erscheint ein Knopf zum Nachholen. Die Umstellung macht daraus:
 
-| BrickTracker | BrickVault |
+| BrickTracker | Brickwart |
 |---|---|
 | Status „Set komplett“ | Set-Status „geprüft“ |
 | Status „Set geprüft und gebaut“ | Set-Status „gebaut“ |
@@ -125,7 +125,7 @@ Lagerorte, keinen Verlauf und keine Verwaltung. Von den Feldern sehen sie nur di
 
 ## Sicherung
 
-Die App sichert den Bestand jede Nacht selbst nach `data/backups/brickvault-JJJJ-MM-TT.db.gz` und behält
+Die App sichert den Bestand jede Nacht selbst nach `data/backups/brickwart-JJJJ-MM-TT.db.gz` und behält
 die letzten 30 Tage (`BACKUP_KEEP`). Die Kopie ist auch im laufenden Betrieb konsistent. Für ein externes
 Backup (z. B. Backrest) genügt der Ordner `data/backups`. Unter **Verwaltung** lässt sich eine Sicherung
 sofort anlegen und herunterladen.
@@ -133,9 +133,9 @@ sofort anlegen und herunterladen.
 Wiederherstellen:
 
 ```bash
-cd /opt/brickvault && sudo docker compose down
-gunzip -c data/backups/brickvault-2026-12-06.db.gz | sudo tee data/brickvault.db > /dev/null
-sudo rm -f data/brickvault.db-wal data/brickvault.db-shm && sudo chown 1000:1000 data/brickvault.db
+cd /opt/brickwart && sudo docker compose down
+gunzip -c data/backups/brickwart-2026-12-06.db.gz | sudo tee data/brickwart.db > /dev/null
+sudo rm -f data/brickwart.db-wal data/brickwart.db-shm && sudo chown 1000:1000 data/brickwart.db
 sudo docker compose up -d
 ```
 
@@ -145,8 +145,22 @@ sudo docker compose up -d
 ## Aktualisieren
 
 ```bash
-cd /opt/brickvault && sudo git pull && sudo docker compose pull && sudo docker compose up -d
+cd /opt/brickwart && sudo git pull && sudo docker compose pull && sudo docker compose up -d
 ```
+
+### Umstieg von BrickVault
+
+Das Projekt hieß früher BrickVault. Wer es unter dem alten Namen betreibt, stellt einmalig um:
+
+```bash
+cd /opt/brickvault && sudo docker compose down
+sudo git fetch origin && sudo git reset --hard origin/main
+sudo docker compose pull && sudo docker compose up -d
+```
+
+`.env` und `data/` bleiben unberührt. Beim ersten Start benennt die App `data/brickvault.db` in `data/brickwart.db` um;
+ältere Sicherungen unter dem alten Namen bleiben in der Verwaltung sichtbar und zählen bei der Aufbewahrung mit.
+Das Image heißt jetzt `ghcr.io/qu3ntyn83/brickwart`, der Container `brickwart`. Der Ordner auf dem Server darf seinen Namen behalten.
 
 ## Entwicklung
 
@@ -158,7 +172,7 @@ DATA_DIR=./data uvicorn app.main:app --reload
 
 ## Händlerpreise für die Wunschliste
 
-BrickVault fragt für jedes LEGO-Set der Wunschliste die Händlerangebote beim Preisvergleich [Brickfact](https://brickfact.com/de-de) ab
+Brickwart fragt für jedes LEGO-Set der Wunschliste die Händlerangebote beim Preisvergleich [Brickfact](https://brickfact.com/de-de) ab
 (öffentlicher MCP-Server `https://mcp.brickfact.com/mcp`, kein Schlüssel nötig) und zeigt die zwei günstigsten.
 
 - Nur Neuware von den Händlern, die Brickfact beobachtet; das ist nicht der ganze Markt.
@@ -182,7 +196,7 @@ Stellschrauben in der `.env`: `OFFER_AUTO=0` (kein automatischer Abruf), `OFFER_
 | Community-Liste (Google Sheet) | voraussichtliche EOL-Daten | optional (`RETIRED_URL`), Prognosen ohne Gewähr |
 | lego.com | Link zur Bauanleitung | nur Verweis, kein Abruf |
 
-Für die Nutzung dieser Dienste gelten deren Bedingungen. BrickVault speichert die Daten nur lokal.
+Für die Nutzung dieser Dienste gelten deren Bedingungen. Brickwart speichert die Daten nur lokal.
 
 ## Sicherheit
 
@@ -193,4 +207,4 @@ Hinweise zu Schwachstellen bitte nicht als öffentliches Issue, sondern wie in [
 [MIT](LICENSE). Schrift: Archivo (SIL Open Font License, `app/static/fonts/OFL.txt`).
 
 LEGO® ist eine Marke der LEGO Gruppe, die dieses Projekt nicht sponsert, autorisiert oder unterstützt.
-BrickVault steht in keiner Verbindung zu Rebrickable, BrickLink, Brickfact oder BrickTracker.
+Brickwart steht in keiner Verbindung zu Rebrickable, BrickLink, Brickfact oder BrickTracker.

@@ -1,6 +1,6 @@
 """Datenbankzugriff: SQLite im Datenordner, kein eigener Datenbankserver.
 
-- data/brickvault.db  Bestand (das ist die Datei, die gesichert werden muss)
+- data/brickwart.db  Bestand (das ist die Datei, die gesichert werden muss)
 - data/katalog.db     Rebrickable-Katalog, jederzeit neu ladbar; als "kat" angehängt,
                       damit das Katalog-Update den Bestand nicht für Schreibzugriffe sperrt
 """
@@ -35,9 +35,25 @@ def _dict(cursor, row):
     return {d[0]: v for d, v in zip(cursor.description, row)}
 
 
+def uebernehmen():
+    """Die App hieß früher BrickVault: eine vorhandene brickvault.db wird einmalig in brickwart.db umbenannt.
+
+    Samt -wal und -shm, damit nichts aus dem Schreibprotokoll verloren geht. Passiert vor der ersten Verbindung.
+    """
+    neu, alt = DATA_DIR / "brickwart.db", DATA_DIR / ("brick" + "vault.db")
+    if neu.exists() or not alt.exists():
+        return False
+    for endung in ("", "-wal", "-shm"):
+        a = alt.with_name(alt.name + endung)
+        if a.exists():
+            a.rename(neu.with_name(neu.name + endung))
+    return True
+
+
 def connect() -> sqlite3.Connection:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    raw = sqlite3.connect(DATA_DIR / "brickvault.db", timeout=30)
+    uebernehmen()
+    raw = sqlite3.connect(DATA_DIR / "brickwart.db", timeout=30)
     raw.row_factory = _dict
     raw.execute("PRAGMA journal_mode = WAL")
     raw.execute("PRAGMA synchronous = NORMAL")

@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% import "_macros.html" as m with context %}
-{% block title %}Wunschliste – BrickVault{% endblock %}
+{% block title %}Wunschliste – Brickwart{% endblock %}
 {% macro aktionen(r) %}{% if darf %}
 <button type="button" class="knopf klein gelb" data-dialog="kauf" data-action="/wunschliste/{{ r.id }}/gekauft" data-titel="{{ r.number }} {{ r.name }}" data-coll="{{ r.collection_id or '' }}">Gekauft</button>
 <button type="button" class="knopf klein" data-dialog="aendern" data-action="/wunschliste/{{ r.id }}/bearbeiten" data-titel="{{ r.number }} {{ r.name }}"

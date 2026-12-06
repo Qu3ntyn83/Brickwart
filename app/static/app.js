@@ -1,4 +1,4 @@
-// BrickVault – kleine Helfer ohne Framework
+// Brickwart – kleine Helfer ohne Framework
 const post = (url, data) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
   .then(r => { if (r.status === 401) location.href = "/login"; if (!r.ok) throw new Error("Speichern fehlgeschlagen (" + r.status + ")"); return r.json(); });
 const fail = e => alert(e.message + "\nBitte Seite neu laden und erneut versuchen.");

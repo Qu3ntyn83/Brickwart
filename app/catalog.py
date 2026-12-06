@@ -17,11 +17,11 @@ import httpx
 
 from . import db
 
-log = logging.getLogger("brickvault.catalog")
+log = logging.getLogger("brickwart.catalog")
 BASE = "https://cdn.rebrickable.com/media/downloads/"
 DATA_DIR = db.DATA_DIR
 REFRESH_DAYS = int(os.environ.get("CATALOG_REFRESH_DAYS", "7"))
-UA = {"User-Agent": "BrickVault (self-hosted collection tracker)"}
+UA = {"User-Agent": "Brickwart (self-hosted collection tracker)"}
 # Dieselbe Community-Liste, die BrickTracker für "retired sets" nutzt. Die Daten sind Prognosen, keine LEGO-Angaben.
 RETIRED_URL = os.environ.get("RETIRED_URL", "https://docs.google.com/spreadsheets/d/1rlYfEXtNKxUOZt2Mfv0H17DvK7bj6Pe0CuYwq6ay8WA/gviz/tq"
                              "?tqx=out:csv&sheet=Sorted%20by%20Retirement%20Date")

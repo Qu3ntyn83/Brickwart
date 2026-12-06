@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-TMP = Path(tempfile.mkdtemp(prefix="brickvault-test-"))
+TMP = Path(tempfile.mkdtemp(prefix="brickwart-test-"))
 os.environ.update(DATA_DIR=str(TMP / "data"), CATALOG_AUTO="0", UMSTELLUNG_AUTO="0", BACKUP_AUTO="0", PRICE_AUTO="0", OFFER_AUTO="0", OFFER_PAUSE_SECONDS="0", RETIRED_URL="", APP_PASSWORD="",
                   BL_PAUSE_SECONDS="0")
 for k in ("BL_CONSUMER_KEY", "BL_CONSUMER_SECRET", "BL_TOKEN_VALUE", "BL_TOKEN_SECRET", "ALBUM_URL", "ALBUM_PUBLIC_URL"):

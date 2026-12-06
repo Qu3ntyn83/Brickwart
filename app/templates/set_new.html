@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% import "_macros.html" as m with context %}
-{% block title %}Set hinzufügen – BrickVault{% endblock %}
+{% block title %}Set hinzufügen – Brickwart{% endblock %}
 {% block main %}
 <div class="titelzeile"><h1>Set hinzufügen</h1></div>
 <form class="blatt" method="post" action="/sets/anlegen" enctype="multipart/form-data" style="max-width:860px"{% if serie %} data-vorgabe='{{ {"vor": serie.vor, "tags": serie.tags}|tojson }}'{% endif %}>

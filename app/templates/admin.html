@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Verwaltung – BrickVault{% endblock %}
+{% block title %}Verwaltung – Brickwart{% endblock %}
 {% block main %}
 <div class="titelzeile"><h1>Verwaltung</h1></div>
 <div class="zwei">
@@ -26,7 +26,7 @@
       <label class="feld" style="margin-top:.6rem">Adresse für Links (optional)<input name="public_url" type="url" value="{{ album.public_url if album.public_url != album.url else '' }}" placeholder="https://album.example.com"></label>
       <div class="reihe" style="margin-top:.75rem"><button class="knopf">Speichern und prüfen</button></div>
     </form>
-    <p class="klein" style="margin-bottom:0">Über die erste Adresse liest BrickVault den Bestand, die zweite steckt hinter „Sammelalbum öffnen“. Zum Trennen die erste Adresse leeren.</p>
+    <p class="klein" style="margin-bottom:0">Über die erste Adresse liest Brickwart den Bestand, die zweite steckt hinter „Sammelalbum öffnen“. Zum Trennen die erste Adresse leeren.</p>
   </section>
 </div>
 

@@ -1,5 +1,5 @@
 FROM python:3.13-slim
-LABEL org.opencontainers.image.title="BrickVault" \
+LABEL org.opencontainers.image.title="Brickwart" \
       org.opencontainers.image.description="LEGO-Sammlungsverwaltung: Home/Verkauf, Konvolut und Sammlung in einer App" \
       org.opencontainers.image.licenses="MIT"
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 DATA_DIR=/data

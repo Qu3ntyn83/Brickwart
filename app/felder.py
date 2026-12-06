@@ -280,7 +280,7 @@ def umstellung_auto():
     import datetime as dt
     import logging
     from . import backup, db
-    log = logging.getLogger("brickvault.felder")
+    log = logging.getLogger("brickwart.felder")
     with db.conn() as c:
         seed(c)
         if not umstellung(c)["offen"]:

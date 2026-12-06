@@ -349,7 +349,7 @@ def test_sicherung_ist_lesbare_datenbank_und_alte_werden_entfernt(client, q, tmp
     for tag in ("2020-01-01", "2020-01-02", "2020-01-03"):
         backup.run(tag)
     namen = [f["name"] for f in backup.files()]
-    assert namen == ["brickvault-2020-01-03.db.gz", "brickvault-2020-01-02.db.gz"]
+    assert namen == ["brickwart-2020-01-03.db.gz", "brickwart-2020-01-02.db.gz"]
     raw = tmp_path / "x.db"
     raw.write_bytes(gzip.decompress((backup.DIR / namen[0]).read_bytes()))
     c = sqlite3.connect(raw)
@@ -357,7 +357,7 @@ def test_sicherung_ist_lesbare_datenbank_und_alte_werden_entfernt(client, q, tmp
     assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     assert client.post("/verwaltung/sicherung").status_code == 303
     assert client.get(f"/verwaltung/sicherung/{namen[0]}").status_code == 200
-    assert client.get("/verwaltung/sicherung/..%2Fbrickvault.db").status_code == 404
+    assert client.get("/verwaltung/sicherung/..%2Fbrickwart.db").status_code == 404
 
 
 def test_aufraeumen_entfernt_nur_verwaiste_daten(client, q):
@@ -676,7 +676,7 @@ def test_gast_kann_nichts_aendern(client, gast, q):
 
 
 def test_verwaltung_verlauf_und_sicherungen_nur_nach_anmeldung(client, gast):
-    for url in ["/verwaltung", "/verlauf", "/sets/neu", "/verwaltung/sicherung/brickvault-2020-01-03.db.gz"]:
+    for url in ["/verwaltung", "/verlauf", "/sets/neu", "/verwaltung/sicherung/brickwart-2020-01-03.db.gz"]:
         r = client.get(url)
         assert r.status_code == 303 and r.headers["location"].startswith("/login?weiter="), url
     assert client.post("/login", data={"password": "falsch", "weiter": "/verwaltung"}).status_code == 401
@@ -910,3 +910,45 @@ def test_haendlerpreise_bei_neuer_installation_aus(client, q):
     t = client.get("/wunschliste").text
     assert "Preise aktualisieren" not in t and "Nach Bestpreis" not in t
     assert "Abruf einschalten" in client.get("/verwaltung").text
+
+
+def test_umbenennung_uebernimmt_alte_datenbank_und_sicherungen(client, q, tmp_path, monkeypatch):
+    import sqlite3 as sq
+    from app import backup, db
+    alt = "brick" + "vault"
+    # Datenbank unter dem früheren Namen samt Schreibprotokoll wird übernommen
+    monkeypatch.setattr(db, "DATA_DIR", tmp_path)
+    c = sq.connect(tmp_path / f"{alt}.db")
+    c.execute("PRAGMA journal_mode = WAL")
+    c.execute("CREATE TABLE probe (x)")
+    c.execute("INSERT INTO probe VALUES (42)")
+    c.commit()
+    assert (tmp_path / f"{alt}.db-wal").exists()
+    kopie = tmp_path / "wal"
+    kopie.write_bytes((tmp_path / f"{alt}.db-wal").read_bytes())            # wie nach einem harten Stopp: WAL liegt noch daneben
+    c.close()
+    (tmp_path / f"{alt}.db-wal").write_bytes(kopie.read_bytes())
+    kopie.unlink()
+    assert db.uebernehmen() is True
+    assert (tmp_path / "brickwart.db").exists() and not (tmp_path / f"{alt}.db").exists() and not (tmp_path / f"{alt}.db-wal").exists()
+    assert sq.connect(tmp_path / "brickwart.db").execute("SELECT x FROM probe").fetchone() == (42,)
+    assert db.uebernehmen() is False                                        # zweiter Start: nichts mehr zu tun
+    (tmp_path / f"{alt}.db").write_bytes(b"x")                              # liegt beides da, bleibt die neue Datei unangetastet
+    assert db.uebernehmen() is False and (tmp_path / f"{alt}.db").read_bytes() == b"x"
+    monkeypatch.undo()
+    # alte Sicherungen bleiben sichtbar, herunterladbar und zählen bei der Aufbewahrung mit
+    backup.DIR.mkdir(parents=True, exist_ok=True)
+    for p in backup.DIR.glob("brick*"):
+        p.unlink()
+    for name in (f"{alt}-2020-01-01.db.gz", f"{alt}-2020-01-02-vor-umstellung.db.gz", "brickwart-2020-01-03.db.gz", "brickfremd-2020-01-04.db.gz"):
+        (backup.DIR / name).write_bytes(gzip.compress(b"x"))
+    assert [f["name"] for f in backup.files()] == ["brickwart-2020-01-03.db.gz", f"{alt}-2020-01-02-vor-umstellung.db.gz", f"{alt}-2020-01-01.db.gz"]
+    assert [f["datum"] for f in backup.files()] == ["2020-01-03", "2020-01-02", "2020-01-01"]
+    assert client.get(f"/verwaltung/sicherung/{alt}-2020-01-01.db.gz").status_code == 200
+    assert client.get("/verwaltung/sicherung/brickfremd-2020-01-04.db.gz").status_code == 404
+    monkeypatch.setattr(backup, "KEEP", 2)
+    neu = backup.run()
+    assert neu.startswith("brickwart-") and not (backup.DIR / f"{alt}-2020-01-01.db.gz").exists()   # die älteste fällt weg, egal unter welchem Namen
+    assert (backup.DIR / "brickfremd-2020-01-04.db.gz").exists()                                     # fremde Dateien werden nie gelöscht
+    for p in backup.DIR.glob("brick*"):
+        p.unlink()
