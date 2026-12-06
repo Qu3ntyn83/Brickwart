@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% import "_macros.html" as m with context %}
+{% block title %}Verlauf – BrickVault{% endblock %}
+{% block main %}
+<div class="titelzeile"><h1>Verlauf</h1></div>
+<p class="klein">Die letzten {{ behalten }} Änderungen. „Rückgängig“ stellt den Zustand vor der jeweiligen Änderung wieder her, auch bei gelöschten Sets.</p>
+{% if rows %}
+<div class="rollen"><table class="tabelle">
+  <thead><tr><th>Wann</th><th>Set</th><th>Änderung</th><th></th></tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <td style="white-space:nowrap">{{ r.at[:10]|datum }} {{ r.at[11:16] }}</td>
+    <td>{% if r.da %}<a href="/sets/{{ r.owned_set_id }}">{{ r.label }}</a>{% else %}{{ r.label }}{% endif %}</td>
+    <td>{{ r.text }}</td>
+    <td style="text-align:right"><form method="post" action="/verlauf/{{ r.id }}/rueckgaengig"><button class="knopf klein">Rückgängig</button></form></td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{{ m.blaettern(seite, seiten) }}
+{% else %}<div class="blatt leer">Noch keine Änderungen aufgezeichnet.</div>{% endif %}
+{% endblock %}

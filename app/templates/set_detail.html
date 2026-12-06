@@ -1,0 +1,115 @@
+{% extends "base.html" %}{% import "_macros.html" as m with context %}
+{% block title %}{{ s.number }} {{ s.name }} – BrickVault{% endblock %}
+{% block main %}
+<p class="klein"><a href="/?c={{ s.coll_slug }}">{{ s.coll_name }}</a></p>
+<div class="detail">
+  <div class="bildkasten"><img src="{{ img(s.image) }}" alt="{{ s.name }}"></div>
+  <div>
+    <h1>{{ s.number }} {{ s.name }}</h1>
+    <div class="fakten">
+      <span>{{ s.brand }}{% if s.theme_name and s.brand == 'LEGO' %}, {{ s.theme_name }}{% endif %}</span>
+      {% if s.year %}<span>{{ s.year }}</span>{% endif %}
+      {% if s.num_parts %}<span>{{ s.num_parts|zahl }} Teile</span>{% endif %}
+      {% if s.figs %}<span>{{ s.figs }} Minifiguren</span>{% endif %}
+    </div>
+    <div class="reihe">
+      <span class="chip {{ s.state }}" data-set-state style="font-size:.95rem;padding:.3rem .8rem">{{ STATE_LABEL[s.state] }}{% if s.missing %} · {{ s.missing }} fehlen{% endif %}</span>
+
+    </div>
+    <div class="reihe" style="margin-top:1rem">
+      {% if instructions_url(s) %}<a class="knopf" href="{{ instructions_url(s) }}" target="_blank" rel="noopener">Bauanleitung bei LEGO</a>{% endif %}
+      {% if s.url %}<a class="knopf" href="{{ s.url }}" target="_blank" rel="noopener">Rebrickable</a>{% endif %}
+      {% if not s.is_custom %}<a class="knopf" href="https://www.bricklink.com/v2/catalog/catalogitem.page?S={{ s.set_num }}" target="_blank" rel="noopener">BrickLink</a>{% endif %}
+    </div>
+    {% if preis and (preis.used_sold or preis.new_sold) %}<p style="margin:1rem 0 0"><b>Marktwert bei BrickLink:</b>
+      {% if preis.used_sold %}gebraucht {{ preis.used_sold|eur }}{% endif %}{% if preis.used_sold and preis.new_sold %}, {% endif %}{% if preis.new_sold %}neu {{ preis.new_sold|eur }}{% endif %}
+      <small>(Ø der Verkäufe der letzten 6 Monate, Stand {{ preis.fetched_at[:10]|datum }})</small></p>
+    {% elif preise_aktiv and not s.is_custom %}<p class="klein" style="margin:1rem 0 0">{% if preis %}BrickLink hat für dieses Set keine Verkäufe in den letzten 6 Monaten.{% else %}Marktwert noch nicht abgerufen.{% endif %}</p>{% endif %}
+    {% if copies %}<p class="klein">Weitere Exemplare: {% for c in copies %}<a href="/sets/{{ c.id }}">{{ c.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+
+    {% if darf %}
+    <div class="blatt felder" style="margin-top:1.25rem" data-set="{{ s.id }}">
+      <div class="feldraster">{% for x in felder %}{{ m.feldeingabe(x, 'feld_' ~ x.id, fw.get(x.id), auto=true, standard=false) }}{% endfor %}</div>
+    </div>
+    {% if tags %}{% set aktiv = tags|selectattr('aktiv')|list %}<details style="margin-top:1rem"><summary><b>Tags</b>{% if aktiv %} <small>{{ aktiv|map(attribute='name')|join(', ') }}</small>{% endif %}</summary>
+    <div class="etiketten" style="margin-top:.5rem">{% for x in tags %}<button type="button" class="etikett" data-art="tag" data-id="{{ x.id }}" data-set="{{ s.id }}" aria-pressed="{{ 'true' if x.aktiv else 'false' }}">{{ x.name }}</button>{% endfor %}</div></details>{% endif %}
+    {% else %}{% set tg = tags|selectattr('aktiv')|list %}
+    <div class="etiketten" style="margin-top:1.25rem">{% for x in felder %}{{ m.feldchip(x, fw.get(x.id)) }}{% endfor %}{% for x in tg %}<span class="chip">{{ x.name }}</span>{% endfor %}</div>
+    {% endif %}
+  </div>
+</div>
+
+{% if darf %}
+<details class="block blatt" style="margin-top:1.25rem">
+  <summary>Sammlung, Kauf und Notizen</summary>
+  <form method="post" action="/sets/{{ s.id }}/bearbeiten">
+    <div class="raster-form">
+      <label class="feld">Sammlung<select name="collection_id">{% for c in collections %}<option value="{{ c.id }}" {% if c.id == s.collection_id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+      <label class="feld">Lagerort<input name="storage" value="{{ s.storage or '' }}"></label>
+      <label class="feld">Kaufpreis (€)<input name="purchase_price" inputmode="decimal" value="{{ s.purchase_price if s.purchase_price is not none else '' }}"></label>
+      <label class="feld">Kaufdatum<input name="purchase_date" type="date" value="{{ s.purchase_date or '' }}"></label>
+      <label class="feld">Gekauft bei<input name="purchase_location" value="{{ s.purchase_location or '' }}"></label>
+    </div>
+    <label class="feld" style="margin-top:.75rem">Notiz<textarea name="description" rows="2">{{ s.description or '' }}</textarea></label>
+    <div class="reihe" style="margin-top:.9rem"><button class="knopf gelb">Speichern</button>
+      <button type="button" class="knopf rot" data-dialog="loeschen" style="margin-left:auto">Set löschen</button></div>
+  </form>
+  <p class="klein" style="margin-bottom:0">Herkunft: {{ s.source }}</p>
+  {% if not s.is_custom %}<form method="post" action="/sets/{{ s.id }}/inventar" style="margin-top:.75rem"
+      onsubmit="return confirm('Teile und Figuren neu aus dem Katalog laden? Fehl- und Defektangaben bleiben erhalten, soweit das Teil noch vorkommt. Das lässt sich rückgängig machen.')">
+    <button class="knopf klein">Inventar aus Katalog neu laden</button></form>{% endif %}
+</details>
+{% if s.is_custom %}
+<details class="block blatt" style="margin-top:.75rem">
+  <summary>Stammdaten ändern</summary>
+  <form method="post" action="/sets/{{ s.id }}/stammdaten" enctype="multipart/form-data">
+    <div class="raster-form">
+      <label class="feld">Hersteller<input name="brand" value="{{ s.brand }}"></label>
+      <label class="feld">Name<input name="name" value="{{ s.name }}" required></label>
+      <label class="feld">Nummer<input name="number" value="{{ s.number if s.number != '–' else '' }}"></label>
+      <label class="feld">Jahr<input name="year" inputmode="numeric" value="{{ s.year or '' }}"></label>
+      <label class="feld">Teile<input name="num_parts" inputmode="numeric" value="{{ s.num_parts or '' }}"></label>
+      <label class="feld">Neues Bild hochladen<input name="bild" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+      <label class="feld">oder Bild-Adresse<input name="image" value="{{ s.image or '' }}" placeholder="https://…"></label>
+    </div>
+    <div class="reihe" style="margin-top:.9rem"><button class="knopf gelb">Stammdaten speichern</button></div>
+  </form>
+</details>
+{% endif %}
+{% if verlauf %}
+<details class="block blatt" style="margin-top:.75rem">
+  <summary>Letzte Änderungen</summary>
+  <div class="rollen"><table class="tabelle" style="border:0"><tbody>
+  {% for v in verlauf %}<tr><td><small>{{ v.at[:10]|datum }} {{ v.at[11:16] }}</small></td><td>{{ v.text }}</td>
+    <td style="text-align:right"><form method="post" action="/verlauf/{{ v.id }}/rueckgaengig"><button class="knopf klein">Rückgängig</button></form></td></tr>{% endfor %}
+  </tbody></table></div>
+  <p class="klein" style="margin-bottom:0"><a href="/verlauf">Gesamter Verlauf</a></p>
+</details>
+{% endif %}
+<dialog id="loeschen"><form method="post" action="/sets/{{ s.id }}/loeschen">
+  <h2>{{ s.number }} {{ s.name }} löschen?</h2><p>Das Set verschwindet mit allen Fehlteil-Angaben aus {{ s.coll_name }}. Das lässt sich nicht rückgängig machen.</p>
+  <div class="reihe"><button class="knopf rot">Set löschen</button><button type="button" class="knopf" data-close>Behalten</button></div></form></dialog>
+{% endif %}
+
+{% if figs %}
+<details class="abschnitt" data-merken="figuren" open>
+  <summary><h2>Minifiguren</h2><small>{{ figs|length }}{% if s.figs_incomplete %}, {{ s.figs_incomplete }} unvollständig{% endif %}</small></summary>
+  {% if not parts %}<div class="reihe" style="margin-bottom:.6rem;justify-content:flex-end">{{ m.ansichtschalter('teile') }}</div>{% endif %}
+  <div class="figuren">{% for f in figs %}{{ m.figur(f, fig_parts.get(f.fig_num, [])) }}{% endfor %}</div>
+</details>
+{% endif %}
+
+{% if parts %}
+<details class="abschnitt" data-merken="teile" open>
+  <summary><h2>Teile</h2><small>{{ parts|length }} Positionen</small></summary>
+  <div class="reihe" style="margin-bottom:.6rem">
+    <button type="button" class="knopf klein" data-body-toggle="nur-probleme" aria-pressed="false">Nur Fehlteile</button>
+    <button type="button" class="knopf klein" data-body-toggle="ohne-ersatz" aria-pressed="false">Ersatzteile ausblenden</button>
+    <div class="rechts" style="margin-left:auto">{{ m.ansichtschalter('teile') }}</div>
+  </div>
+  {{ m.teileliste(parts) }}
+</details>
+{% elif not figs %}
+<p class="blatt" style="margin-top:1.25rem">Für dieses Set gibt es keine Teileliste.{% if darf %} Den Zustand legst du oben über den Set-Status fest.{% endif %}</p>
+{% endif %}
+{% endblock %}

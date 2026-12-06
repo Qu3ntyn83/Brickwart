@@ -1,0 +1,118 @@
+{% extends "base.html" %}{% import "_macros.html" as m with context %}
+{% block title %}Sets – BrickVault{% endblock %}
+{% block main %}
+<div class="titelzeile">
+  <h1>Sets</h1>
+  <div class="rechts">
+    {{ m.ansichtschalter() }}
+    {% if darf %}<button type="button" class="knopf" data-body-toggle="auswahl" aria-pressed="false">Mehrere ändern</button>
+    <a class="knopf gelb" href="/sets/neu{% if f.c != 'alle' %}?c={{ f.c }}{% endif %}">Set hinzufügen</a>{% endif %}
+  </div>
+</div>
+
+<nav class="kisten" aria-label="Sammlung">
+  <a class="kiste" href="{{ qs(request, c=None, seite=None) }}" {% if f.c == 'alle' %}aria-current="true"{% endif %}>
+    <b>{{ alle.sets|zahl }}</b><span>Alle Sammlungen</span><small>{{ alle.komplett }} komplett{% if alle.missing %}, <span class="warn">{{ alle.missing|zahl }} Teile fehlen</span>{% endif %}</small></a>
+  {% for c in collections %}{% set s = stats[c.slug] %}
+  <a class="kiste" href="{{ qs(request, c=c.slug, seite=None) }}" {% if f.c == c.slug %}aria-current="true"{% endif %}>
+    <b>{{ s.sets|zahl }}</b><span>{{ c.name }}</span><small>{{ s.komplett }} komplett{% if s.missing %}, <span class="warn">{{ s.missing|zahl }} Teile fehlen</span>{% endif %}</small></a>
+  {% endfor %}
+</nav>
+
+<form class="filter" method="get" data-auto>
+  {% if f.c != 'alle' %}<input type="hidden" name="c" value="{{ f.c }}">{% endif %}
+  {% if f.jahr %}<input type="hidden" name="jahr" value="{{ f.jahr }}">{% endif %}
+  <input class="eingabe" type="search" name="q" value="{{ f.q }}" placeholder="Nummer oder Name" aria-label="Suche">
+  {# schmal: die Auswahlfelder klappen hinter „Filter“ ein, damit die Sets gleich zu sehen sind #}
+  {% set aktiv = ([f.zustand, f.thema, f.tag] + ff.values()|list)|select|list|length %}
+  <button type="button" class="knopf filterknopf" data-filterknopf aria-expanded="false" aria-controls="filter-mehr">Filter{% if aktiv %}<span class="zahl">{{ aktiv }}</span>{% endif %}</button>
+  <button class="knopf nur-schmal">Suchen</button>
+  <div class="filter-mehr" id="filter-mehr">
+  <select class="eingabe" name="zustand" aria-label="Zustand">
+    <option value="">Jeder Zustand</option>
+    {% for k, v in [('komplett','Komplett'),('unvollstaendig','Unvollständig'),('offen','Ungeprüft'),('figuren','Figuren unvollständig'),('fremd','Andere Hersteller')] %}
+    <option value="{{ k }}" {% if f.zustand == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  <select class="eingabe" name="thema" aria-label="Thema"><option value="">Alle Themen</option>
+    {% for t in themes %}<option {% if f.thema == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+  {% for x in spalten %}{% if x.type == 'auswahl' %}<select class="eingabe" name="f{{ x.id }}" aria-label="{{ x.name }}"><option value="">{{ x.name }}: alle</option>
+    {% for o in x.optionen %}<option value="{{ o.id }}" {% if ff.get(x.id) == o.id|string %}selected{% endif %}>{{ o.name }}</option>{% endfor %}<option value="leer" {% if ff.get(x.id) == 'leer' %}selected{% endif %}>{{ x.name }}: leer</option></select>
+  {% elif x.type == 'zahl' %}<select class="eingabe" name="f{{ x.id }}" aria-label="{{ x.name }}"><option value="">{{ x.name }}: alle</option>
+    {% for n in zahlen[x.id] %}<option value="{{ n }}" {% if ff.get(x.id) == n|string %}selected{% endif %}>{{ x.name }} {{ n }}</option>{% endfor %}<option value="leer" {% if ff.get(x.id) == 'leer' %}selected{% endif %}>{{ x.name }}: leer</option></select>
+  {% elif x.type == 'text' %}<input class="eingabe" name="f{{ x.id }}" value="{{ ff.get(x.id, '') }}" placeholder="{{ x.name }}" aria-label="{{ x.name }}">{% endif %}{% endfor %}
+  {% for x in felder if x.type == 'haken' %}<label class="knopf"><input type="checkbox" name="f{{ x.id }}" value="1" {% if ff.get(x.id) %}checked{% endif %}> {{ x.name }}</label>{% endfor %}
+  {% if tags %}<select class="eingabe" name="tag" aria-label="Tag"><option value="">Alle Tags</option>
+    {% for t in tags %}<option value="{{ t.id }}" {% if f.tag == t.id|string %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select>{% endif %}
+  {% if ansicht == 'tabelle' %}<input type="hidden" name="sort" value="{{ f.sort }}"><input type="hidden" name="richtung" value="{{ f.richtung }}">
+  {% else %}
+  <select class="eingabe" name="sort" aria-label="Sortierung">
+    {% if f.sort not in ['nummer','name','jahr','teile','fehlteile','neu','wert'] %}<option value="{{ f.sort }}" selected>Sortiert nach Spalte</option>{% endif %}
+    {% for k, v in [('nummer','Nach Nummer'),('name','Nach Name'),('jahr','Neueste Jahrgänge'),('teile','Meiste Teile'),('fehlteile','Meiste Fehlteile'),('neu','Zuletzt hinzugefügt')] + ([('wert','Höchster Wert')] if hat_werte else []) %}
+    <option value="{{ k }}" {% if f.sort == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  {% endif %}
+  </div>
+  <button class="knopf nur-breit">Suchen</button>
+</form>
+<p class="klein">{% if f.jahr %}<a class="chip" href="{{ qs(request, jahr=None, seite=None) }}">Jahrgang {{ f.jahr }} ✕</a> {% endif %}{{ total.n|zahl }} Sets, {{ total.teile|zahl }} Teile laut Katalog</p>
+
+{% if rows %}
+<form method="post" action="/sets/verschieben">
+{% if ansicht == 'tabelle' %}
+<div class="rollen"><table class="tabelle">
+  <thead><tr><th></th><th></th>{{ m.th('Nummer', 'nummer') }}{{ m.th('Name', 'name') }}{{ m.th('Thema', 'thema') }}{{ m.th('Jahr', 'jahr', 'zahl') }}{{ m.th('Teile', 'teile', 'zahl') }}{% if f.c == 'alle' %}{{ m.th('Sammlung', 'sammlung') }}{% endif %}{{ m.th('Zustand', 'zustand') }}{% for x in spalten %}{{ m.th(x.name, 'feld' ~ x.id, 'zahl' if x.type == 'zahl' else '') }}{% endfor %}{{ m.th('Figuren', 'figuren', 'zahl') }}{% if hat_werte %}{{ m.th('Wert', 'wert', 'zahl') }}{% endif %}{{ m.th('Tags', 'tags') }}</tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <td><input class="wahl" type="checkbox" name="ids" value="{{ r.id }}" aria-label="{{ r.number }} auswählen"></td>
+    <td><a href="/sets/{{ r.id }}"><img src="{{ img(r.image) }}" alt="" loading="lazy"></a></td>
+    <td class="nrz"><a href="/sets/{{ r.id }}">{{ r.number }}</a></td>
+    <td><a href="/sets/{{ r.id }}">{{ r.name }}</a>{% if ex_id and fw.get(r.id, {}).get(ex_id) %} <small>#{{ fw[r.id][ex_id].num|int }}</small>{% endif %}</td>
+    <td>{% if r.brand != 'LEGO' %}{{ r.brand }}{% else %}{{ r.theme_name or '' }}{% endif %}</td>
+    <td class="zahl">{{ r.year or '' }}</td><td class="zahl">{{ r.num_parts|zahl if r.num_parts else '' }}</td>
+    {% if f.c == 'alle' %}<td>{{ r.coll_name }}</td>{% endif %}
+    <td><span class="chip {{ r.state }}">{{ STATE_LABEL[r.state] }}{% if r.missing %} · {{ r.missing }}{% endif %}</span></td>
+    {% for x in spalten %}{% set v = fw.get(r.id, {}).get(x.id) %}<td{% if x.type == 'zahl' %} class="zahl"{% endif %}>{% if x.type == 'auswahl' %}{{ m.feldchip(x, v) }}{% else %}{{ feldwert(x, v) }}{% endif %}</td>{% endfor %}
+    <td class="zahl">{% if r.figs %}<span class="chip{% if r.figs_incomplete %} unvollstaendig{% endif %}">{{ r.figs }}</span>{% endif %}</td>
+    {% if hat_werte %}<td class="zahl">{{ r.wert|eur }}</td>{% endif %}
+    <td><small>{{ r.tags or '' }}</small></td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}
+<div class="sets">
+  {% for r in rows %}
+  <article class="set">
+    <input class="wahl" type="checkbox" name="ids" value="{{ r.id }}" aria-label="{{ r.number }} auswählen">
+    <a href="/sets/{{ r.id }}">
+      <span class="nr">{{ r.number }}</span>
+      <span class="bild"><img src="{{ img(r.image) }}" alt="" loading="lazy"></span>
+      <span class="text">
+        <span class="name">{{ r.name }}{% if ex_id and fw.get(r.id, {}).get(ex_id) %} <small>#{{ fw[r.id][ex_id].num|int }}</small>{% endif %}</span>
+        <small>{% if r.brand != 'LEGO' %}{{ r.brand }}{% else %}{{ r.theme_name or '' }}{% endif %}{% if r.year %}, {{ r.year }}{% endif %}{% if r.num_parts %}, {{ r.num_parts|zahl }} Teile{% endif %}</small>
+        <span class="fuss">
+          <span class="chip {{ r.state }}">{{ STATE_LABEL[r.state] }}{% if r.missing %} · {{ r.missing }}{% endif %}</span>
+          {% for x in spalten if x.type == 'auswahl' %}{{ m.feldchip(x, fw.get(r.id, {}).get(x.id)) }}{% endfor %}
+          {% if f.c == 'alle' %}<span class="chip">{{ r.coll_name }}</span>{% endif %}
+          {% if r.figs %}<span class="chip{% if r.figs_incomplete %} unvollstaendig{% endif %}">{{ r.figs }} Fig.</span>{% endif %}
+          {% if r.tags %}<span class="chip">{{ r.tags }}</span>{% endif %}
+        </span>
+      </span>
+    </a>
+  </article>
+  {% endfor %}
+</div>
+{% endif %}
+<div class="auswahlleiste">
+  <b data-anzahl>0 Sets gewählt</b>
+  <span class="reihe" style="gap:.4rem"><label>verschieben nach <select name="collection_id">{% for c in collections %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+  <button class="knopf gelb klein">Verschieben</button></span>
+  <span class="reihe" style="gap:.4rem" data-massenfeld><label>oder setzen: <select name="feld">{% for x in felder %}<option value="{{ x.id }}">{{ x.name }}</option>{% endfor %}</select></label>
+    {% for x in felder %}<span data-wert-fuer="{{ x.id }}" {% if not loop.first %}hidden{% endif %}>
+      {% if x.type == 'auswahl' %}<select name="wert_{{ x.id }}"><option value="">leer</option>{% for o in x.optionen %}<option value="{{ o.id }}">{{ o.name }}</option>{% endfor %}</select>
+      {% elif x.type == 'haken' %}<select name="wert_{{ x.id }}"><option value="1">ja</option><option value="0">nein</option></select>
+      {% else %}<input name="wert_{{ x.id }}" size="8" placeholder="Wert" style="border-radius:8px;padding:.45rem;border:0">{% endif %}</span>{% endfor %}
+  <button class="knopf gelb klein" formaction="/sets/aendern">Setzen</button></span>
+</div>
+</form>
+{{ m.blaettern(seite, seiten) }}
+{% else %}
+<div class="blatt leer"><p>Hier ist noch kein Set{% if f.q or f.zustand or f.thema or f.status or f.tag or f.jahr %}, das zu den Filtern passt{% endif %}.</p>
+  {% if darf %}<a class="knopf gelb" href="/sets/neu">Set hinzufügen</a>{% endif %}</div>
+{% endif %}
+{% endblock %}

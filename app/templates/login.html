@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Anmelden – BrickVault{% endblock %}
+{% block main %}
+<form class="blatt login" method="post" action="/login">
+  <img src="/static/icon-192.png?v=2" alt="" width="96" height="96" style="margin:0 auto 1rem">
+  <h1 style="margin-bottom:1rem;text-align:center">Anmelden</h1>
+  {% if error %}<div class="meldung warn" role="alert">Das Passwort stimmt nicht.</div>{% endif %}
+  <input type="hidden" name="weiter" value="{{ weiter }}">
+  <label class="feld">Passwort<input type="password" name="password" autofocus autocomplete="current-password" required></label>
+  <button class="knopf gelb" style="margin-top:1rem;width:100%;justify-content:center">Anmelden</button>
+  {% if gaeste %}<p class="klein" style="margin-bottom:0;text-align:center">Ansehen geht ohne Anmeldung. <a href="/">Zur Sammlung</a></p>{% endif %}
+</form>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% import "_macros.html" as m with context %}
+{% block title %}{{ fig.name }} – BrickVault{% endblock %}
+{% block main %}
+<p class="klein"><a href="/minifiguren">Minifiguren</a></p>
+<div class="detail">
+  <div class="bildkasten"><img src="{{ img(fig.image) }}" alt="{{ fig.name }}"></div>
+  <div>
+    <h1>{{ fig.name }}</h1>
+    <div class="fakten"><span>{{ fig.fig_num }}</span>{% if fig.num_parts %}<span>{{ fig.num_parts }} Teile</span>{% endif %}
+      <span>{{ owned|sum(attribute='quantity') }}× in Sets</span>{% for a in alb %}<span>{{ a.qty }}× im Sammelalbum</span>{% endfor %}</div>
+    <div class="reihe">
+      <a class="knopf" href="https://rebrickable.com/minifigs/{{ fig.fig_num }}/" target="_blank" rel="noopener">{{ fig.fig_num }} bei Rebrickable</a>
+      {% if alb and album.public_url %}<a class="knopf" href="{{ album.public_url }}" target="_blank" rel="noopener">Im Sammelalbum</a>{% endif %}
+    </div>
+  </div>
+</div>
+<section class="block">
+  <div class="titelzeile"><h2>In diesen Sets</h2>{% if owned %}<div class="rechts">{{ m.ansichtschalter('teile') }}</div>{% endif %}</div>
+  {% if owned %}<div class="figuren">{% for f in owned %}{{ m.figur(f, by_set.get(f.owned_set_id|string, []), true) }}{% endfor %}</div>
+  {% else %}<p class="blatt">Diese Figur steckt in keinem deiner Sets{% if alb %}, sie kommt aus dem Sammelalbum{% endif %}.</p>{% endif %}
+</section>
+{% endblock %}

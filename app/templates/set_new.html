@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% import "_macros.html" as m with context %}
+{% block title %}Set hinzufügen – BrickVault{% endblock %}
+{% block main %}
+<div class="titelzeile"><h1>Set hinzufügen</h1></div>
+<form class="blatt" method="post" action="/sets/anlegen" enctype="multipart/form-data" style="max-width:860px"{% if serie %} data-vorgabe='{{ {"vor": serie.vor, "tags": serie.tags}|tojson }}'{% endif %}>
+  {{ m.setformular(collections, vorwahl, katalog, false) }}
+  <div class="feldraster" style="margin-top:1rem">{% for x in felder %}{{ m.feldeingabe(x, 'feld_' ~ x.id) }}{% endfor %}</div>
+  {% if tags %}<details style="margin-top:1rem"><summary><b>Tags</b></summary><div style="margin-top:.5rem">{{ m.etikettwahl(tags, 'tags') }}</div></details>{% endif %}
+  <label class="umschalter" style="margin-top:1.25rem"><input type="checkbox" name="weiter" value="1" data-serie {% if serie %}checked{% endif %}><span class="schiene" aria-hidden="true"></span>
+    <span><b>Mehrere Sets nacheinander hinzufügen</b><br><small>Nach dem Anlegen kommt gleich das nächste. Sammlung, Felder, Tags, Kaufdatum und Händler bleiben stehen.{% if serie and serie.n %} Bisher {{ serie.n }} {{ 'Set' if serie.n == 1 else 'Sets' }} in dieser Runde.{% endif %}</small></span></label>
+  <div class="reihe" style="margin-top:1rem"><button class="knopf gelb" data-anlegen>{{ 'Anlegen und weiter' if serie else 'Set anlegen' }}</button><a class="knopf" href="/">{{ 'Fertig' if serie else 'Abbrechen' }}</a></div>
+  <p class="klein" style="margin-bottom:0">LEGO-Sets bekommen Teile und Minifiguren aus dem Katalog. Sets anderer Hersteller werden ohne Teileliste geführt.</p>
+</form>
+{% endblock %}

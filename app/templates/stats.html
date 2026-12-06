@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Statistik – BrickVault{% endblock %}
+{% macro kennzahl(wert, name, zusatz='', art='') %}<div class="kennzahl {{ art }}"><b>{{ wert }}</b><span>{{ name }}</span>{% if zusatz %}<small>{{ zusatz }}</small>{% endif %}</div>{% endmacro %}
+{% block main %}
+<div class="titelzeile"><h1>Statistik</h1></div>
+<nav class="kisten" aria-label="Sammlung">
+  <a class="kiste" href="/statistik" {% if f.c == 'alle' %}aria-current="true"{% endif %}><span>Alle Sammlungen</span></a>
+  {% for c in collections %}<a class="kiste" href="/statistik?c={{ c.slug }}" {% if f.c == c.slug %}aria-current="true"{% endif %}><span>{{ c.name }}</span></a>{% endfor %}
+</nav>
+
+{% if not o.sets %}<div class="blatt leer">In dieser Sammlung ist noch kein Set.</div>{% else %}
+<div class="zwei vier">
+  <section class="blatt">
+    <h2>Bestand</h2>
+    <div class="kennzahlen">
+      {{ kennzahl(o.sets|zahl, 'Sets', (o.unique_sets|zahl) ~ ' verschiedene') }}
+      {{ kennzahl(tl.teile|zahl, 'Teile', 'davon ' ~ (tl.ersatz|zahl) ~ ' Ersatzteile') }}
+      {{ kennzahl(tl.unique_teile|zahl, 'verschiedene Teile', (tl.varianten|zahl) ~ ' mit Farbvarianten') }}
+      {{ kennzahl(fg.figs|zahl, 'Minifiguren', (fg.unique_figs|zahl) ~ ' verschiedene') }}
+      {% if o.fremd %}{{ kennzahl(o.fremd|zahl, 'Sets anderer Hersteller') }}{% endif %}
+      {% if f.c == 'alle' %}{{ kennzahl(wishes|zahl, 'Wünsche') }}{% endif %}
+    </div>
+  </section>
+  <section class="blatt">
+    <h2>Zustand</h2>
+    <div class="kennzahlen">
+      {{ kennzahl((states.get('komplett', 0))|zahl, 'Sets komplett', '', 'gut') }}
+      {{ kennzahl((states.get('unvollstaendig', 0))|zahl, 'Sets unvollständig', '', 'warn' if states.get('unvollstaendig') else '') }}
+      {{ kennzahl((states.get('offen', 0))|zahl, 'Sets ungeprüft') }}
+      {{ kennzahl(tl.missing|zahl, 'Teile fehlen', (tl.missing_arten|zahl) ~ ' verschiedene', 'warn' if tl.missing else '') }}
+      {{ kennzahl(tl.damaged|zahl, 'Teile beschädigt', '', 'warn' if tl.damaged else '') }}
+      {{ kennzahl(fg.unvollstaendig|zahl, 'Figuren unvollständig', (fg.komplett|zahl) ~ ' bestätigt komplett', 'warn' if fg.unvollstaendig else '') }}
+    </div>
+    <p class="klein" style="margin-bottom:0"><a href="/fehlteile{% if f.c != 'alle' %}?c={{ f.c }}{% endif %}">Fehlteile ansehen</a></p>
+  </section>
+  {% if darf %}<section class="blatt">
+    <h2>Kaufpreise</h2>
+    {% if o.mit_preis %}
+    <div class="kennzahlen">
+      {{ kennzahl(o.summe|eur, 'ausgegeben') }}
+      {{ kennzahl(o.mit_preis|zahl, 'Sets mit Preis', '%.1f'|format(100 * o.mit_preis / o.sets)|replace('.', ',') ~ ' % des Bestands') }}
+      {{ kennzahl(o.schnitt|eur, 'im Schnitt je Set') }}
+      {{ kennzahl((o.preis_min|eur) ~ ' bis ' ~ (o.preis_max|eur), 'Spanne') }}
+    </div>
+    {% else %}<p style="margin:0">Bei keinem Set ist ein Kaufpreis eingetragen. Den Preis trägst du im Set unter „Sammlung, Kauf und Notizen“ ein, oder beim Kauf von der Wunschliste.</p>{% endif %}
+  </section>{% endif %}
+  {% if wert.sets or preise_aktiv %}<section class="blatt">
+    <h2>Marktwert</h2>
+    {% if wert.sets %}
+    <div class="kennzahlen">
+      {{ kennzahl(wert.gebraucht|eur, 'als gebraucht', (wert.sets|zahl) ~ ' von ' ~ (o.sets|zahl) ~ ' Sets bewertet') }}
+      {% if wert.sets_neu %}{{ kennzahl(wert.neu|eur, 'als neu', (wert.sets_neu|zahl) ~ ' Sets mit Neupreis') }}{% endif %}
+    </div>
+    <p class="klein" style="margin-bottom:0">BrickLink, Ø der Verkäufe der letzten 6 Monate, Stand {{ wert.stand[:10]|datum }}. Zustand und Vollständigkeit deiner Sets sind nicht eingerechnet.</p>
+    {% else %}<p style="margin:0">Noch keine Werte abgerufen. Der Abruf läuft im Hintergrund; {% if darf %}Stand unter Verwaltung.{% endif %}</p>{% endif %}
+  </section>{% endif %}
+  <section class="blatt">
+    <h2>Erscheinungsjahre</h2>
+    <div class="kennzahlen">
+      {{ kennzahl(o.jahr_min ~ ' bis ' ~ o.jahr_max, 'Zeitraum') }}
+      {{ kennzahl(o.jahre, 'Jahrgänge vertreten') }}
+      {% if top %}{{ kennzahl(top.jahr, 'stärkster Jahrgang', (top.sets|zahl) ~ ' Sets') }}{% endif %}
+    </div>
+  </section>
+</div>
+
+{% if verteilung %}
+<section class="block"><div class="zwei">
+  {% for v in verteilung %}<div class="blatt"><h2>{{ v.feld.name }}</h2>
+    <table class="tabelle themen" style="border:0"><tbody>
+    {% set mx = ([v.leer] + v.zeilen|map(attribute=1)|list)|max or 1 %}
+    {% for op, n in v.zeilen %}<tr><td>{{ op.name }}</td><td><div class="balkenzelle"><span class="balken"><i style="width:{{ '%.2f'|format(100 * n / mx) }}%"></i></span><b>{{ n|zahl }}</b></div></td></tr>{% endfor %}
+    {% if v.leer %}<tr><td><small>leer</small></td><td><div class="balkenzelle"><span class="balken"><i style="width:{{ '%.2f'|format(100 * v.leer / mx) }}%;opacity:.4"></i></span><b>{{ v.leer|zahl }}</b></div></td></tr>{% endif %}
+    </tbody></table></div>{% endfor %}
+</div></section>
+{% endif %}
+
+{% if f.c == 'alle' %}
+<section class="block">
+  <h2>Sammlungen im Vergleich</h2>
+  <div class="rollen"><table class="tabelle" data-sortierbar>
+    <thead><tr><th>Sammlung</th><th class="zahl">Sets</th><th class="zahl">Teile laut Katalog</th><th class="zahl">Minifiguren</th><th class="zahl">Komplett</th><th class="zahl">Unvollständig</th><th class="zahl">Teile fehlen</th>{% if darf %}<th class="zahl">Kaufpreise</th>{% endif %}{% if wert.sets %}<th class="zahl">Marktwert gebraucht</th>{% endif %}</tr></thead>
+    <tbody>{% for r in per_coll %}<tr><td><a href="/statistik?c={{ r.slug }}"><b>{{ r.name }}</b></a></td><td class="zahl">{{ r.sets|zahl }}</td><td class="zahl">{{ r.teile|zahl }}</td><td class="zahl">{{ r.figs|zahl }}</td>
+      <td class="zahl">{{ r.komplett|zahl }}</td><td class="zahl">{{ r.unvollstaendig|zahl }}</td><td class="zahl">{{ r.missing|zahl }}</td>{% if darf %}<td class="zahl">{{ r.summe|eur if r.summe else '' }}</td>{% endif %}{% if wert.sets %}<td class="zahl">{{ wert_coll[r.slug]|eur if wert_coll[r.slug] else '' }}</td>{% endif %}</tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<section class="block">
+  <h2>Sets nach Erscheinungsjahr</h2>
+  <div class="blatt">
+    <div class="saeulen" role="img" aria-label="Säulendiagramm: Anzahl Sets je Erscheinungsjahr, {{ o.jahr_min }} bis {{ o.jahr_max }}. Höchstwert {{ top.sets if top else 0 }} Sets im Jahr {{ top.jahr if top else '' }}.">
+      <div class="skala"><span>{{ jahr_max_sets }}</span><span>{{ jahr_max_sets // 2 }}</span><span>0</span></div>
+      <div class="flaeche">
+        {% for y in achse %}<a class="saeule" href="/?jahr={{ y.jahr }}{% if f.c != 'alle' %}&amp;c={{ f.c }}{% endif %}" tabindex="0" data-tip="{{ y.jahr }}: {{ y.sets }} {{ 'Set' if y.sets == 1 else 'Sets' }}, {{ y.teile|zahl }} Teile" aria-label="{{ y.jahr }}: {{ y.sets }} Sets">
+          <i style="height:{{ '%.2f'|format(100 * y.sets / jahr_max_sets) }}%"></i>{% if top and y.jahr == top.jahr %}<b style="--h:{{ '%.2f'|format(100 * y.sets / jahr_max_sets) }}%">{{ y.sets }}</b>{% endif %}
+          {% if y.jahr % 5 == 0 %}<span{% if y.jahr % 10 == 0 %} class="zehn"{% endif %}>{{ y.jahr }}</span>{% endif %}</a>{% endfor %}
+      </div>
+    </div>
+    <details style="margin-top:.75rem"><summary class="klein">Als Tabelle</summary>
+      <div class="rollen"><table class="tabelle" style="margin-top:.5rem;border:0" data-sortierbar><thead><tr><th>Jahr</th><th class="zahl">Sets</th><th class="zahl">Teile laut Katalog</th></tr></thead>
+      <tbody>{% for y in years|reverse %}<tr><td>{{ y.jahr }}</td><td class="zahl">{{ y.sets|zahl }}</td><td class="zahl">{{ y.teile|zahl }}</td></tr>{% endfor %}</tbody></table></div></details>
+  </div>
+</section>
+
+<section class="block">
+  <h2>Sets nach Thema</h2>
+  <div class="rollen"><table class="tabelle themen" data-sortierbar>
+    <thead><tr><th>Thema</th><th>Sets</th><th class="zahl">Teile laut Katalog</th><th class="zahl">Komplett</th><th class="zahl">Teile fehlen</th></tr></thead>
+    <tbody>{% for t in themes %}<tr{% if loop.index > 15 %} class="mehr" hidden{% endif %}>
+      <td><a href="/?thema={{ t.thema|urlencode }}{% if f.c != 'alle' %}&amp;c={{ f.c }}{% endif %}">{{ t.thema }}</a></td>
+      <td><div class="balkenzelle"><span class="balken"><i style="width:{{ '%.2f'|format(100 * t.sets / thema_max) }}%"></i></span><b>{{ t.sets|zahl }}</b></div></td>
+      <td class="zahl">{{ t.teile|zahl }}</td><td class="zahl">{{ t.komplett|zahl }}</td><td class="zahl">{{ t.missing|zahl if t.missing else '' }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if themes|length > 15 %}<button type="button" class="knopf" style="margin-top:.75rem" data-zeige-mehr>Alle {{ themes|length }} Themen zeigen</button>{% endif %}
+</section>
+<div class="tip" role="tooltip" hidden></div>
+{% endif %}
+{% endblock %}

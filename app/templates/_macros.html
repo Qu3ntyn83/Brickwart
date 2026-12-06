@@ -1,0 +1,126 @@
+{% macro teil(p) %}
+<div class="teil{% if p.missing %} fehlt{% endif %}{% if p.damaged %} schaden{% endif %}{% if p.spare %} ersatz{% endif %}"
+     data-id="{{ p.id }}" data-total="{{ p.total }}" data-missing="{{ p.missing }}" data-damaged="{{ p.damaged }}">
+  <a class="bild" href="{{ bricklink_part(p) or p.url or '#' }}" target="_blank" rel="noopener" title="{{ p.name }} ({{ p.part_num }})"><img src="{{ img(p.image) }}" alt="" loading="lazy"></a>
+  <div class="menge">{{ p.total }}×{% if p.spare %} <small>Ersatz</small>{% endif %}</div>
+  <div class="tname">{{ p.name or p.part_num }}</div>
+  <div class="farbe"><i style="background:#{{ p.color_rgb or 'ccc' }}"></i>{{ p.color_name }} <small>{{ p.part_num }}</small></div>
+  {% if darf %}  <div class="zaehler"><button type="button" data-step="-1" data-kind="missing" aria-label="ein Teil weniger fehlt">−</button><span data-m>{% if p.missing %}{{ p.missing }} fehlt{% else %}da{% endif %}</span><button type="button" data-step="1" data-kind="missing" aria-label="ein Teil mehr fehlt">+</button></div>
+  <div class="zaehler defekt"><button type="button" data-step="-1" data-kind="damaged" aria-label="ein Teil weniger defekt">−</button><span data-d>{% if p.damaged %}{{ p.damaged }} defekt{% else %}defekt{% endif %}</span><button type="button" data-step="1" data-kind="damaged" aria-label="ein Teil mehr defekt">+</button></div>
+  {% elif p.missing or p.damaged %}<div class="zaehler" style="grid-template-columns:1fr">{% if p.missing %}{{ p.missing }} fehlt{% endif %}{% if p.missing and p.damaged %}, {% endif %}{% if p.damaged %}{{ p.damaged }} defekt{% endif %}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{# Dasselbe Teil als Tabellenzeile; Klassen und data-Attribute wie bei der Kachel, damit Zähler und Filter gleich arbeiten #}
+{% macro teilzeile(p) %}
+<tr class="teil{% if p.missing %} fehlt{% endif %}{% if p.damaged %} schaden{% endif %}{% if p.spare %} ersatz{% endif %}"
+    data-id="{{ p.id }}" data-total="{{ p.total }}" data-missing="{{ p.missing }}" data-damaged="{{ p.damaged }}">
+  <td><a href="{{ bricklink_part(p) or p.url or '#' }}" target="_blank" rel="noopener"><img src="{{ img(p.image) }}" alt="" loading="lazy"></a></td>
+  <td><a href="{{ bricklink_part(p) or p.url or '#' }}" target="_blank" rel="noopener"><b>{{ p.part_num }}</b></a><br><small>{{ p.name or '' }}</small></td>
+  <td><span class="farbpunkt"><i style="background:#{{ p.color_rgb or 'ccc' }}"></i>{{ p.color_name }}</span></td>
+  <td class="zahl">{{ p.total }}{% if p.spare %} <small>Ersatz</small>{% endif %}</td>
+  {% if darf %}<td class="zz"><div class="zaehler"><button type="button" data-step="-1" data-kind="missing" aria-label="ein Teil weniger fehlt">−</button><span data-m>{% if p.missing %}{{ p.missing }} fehlt{% else %}da{% endif %}</span><button type="button" data-step="1" data-kind="missing" aria-label="ein Teil mehr fehlt">+</button></div></td>
+  <td class="zz"><div class="zaehler defekt"><button type="button" data-step="-1" data-kind="damaged" aria-label="ein Teil weniger defekt">−</button><span data-d>{% if p.damaged %}{{ p.damaged }} defekt{% else %}defekt{% endif %}</span><button type="button" data-step="1" data-kind="damaged" aria-label="ein Teil mehr defekt">+</button></div></td>
+  {% else %}<td class="zahl" data-l="fehlt">{{ p.missing or '' }}</td><td class="zahl" data-l="defekt">{{ p.damaged or '' }}</td>{% endif %}
+</tr>
+{% endmacro %}
+
+{# Teileliste als Kacheln oder Tabelle, je nach gemerkter Ansicht #}
+{% macro teileliste(liste) %}
+{% if teileansicht == 'tabelle' %}<div class="rollen"><table class="tabelle teiltabelle" data-sortierbar>
+  <thead><tr><th></th><th>Teil</th><th>Farbe</th><th class="zahl" data-zeile="total">Menge</th><th class="zahl{% if darf %} mitte{% endif %}" data-zeile="missing">Fehlt</th><th class="zahl{% if darf %} mitte{% endif %}" data-zeile="damaged">Defekt</th></tr></thead>
+  <tbody>{% for p in liste %}{{ teilzeile(p) }}{% endfor %}</tbody></table></div>
+{% else %}<div class="teile">{% for p in liste %}{{ teil(p) }}{% endfor %}</div>{% endif %}
+{% endmacro %}
+
+{% macro figur(f, teile, set_link=None) %}
+<div class="figur {{ f.state }}" data-fig="{{ f.id }}">
+  <div class="figur-kopf">
+    <a href="/minifiguren/{{ f.fig_num }}"><img src="{{ img(f.image) }}" alt="" loading="lazy"></a>
+    <div>
+      {% if set_link %}<div class="name"><a href="/sets/{{ f.owned_set_id }}">{{ f.number }} {{ f.set_name }}</a></div><small>{{ f.coll_name }}</small>
+      {% else %}<div class="name"><a href="/minifiguren/{{ f.fig_num }}">{{ f.name }}</a></div><small>{{ f.fig_num }}{% if f.quantity > 1 %}, {{ f.quantity }}× im Set{% endif %}</small>{% endif %}
+      <div style="margin-top:.3rem"><span class="chip {{ f.state }}" data-fig-state>{{ STATE_LABEL[f.state] }}{% if f.missing %} · {{ f.missing }} fehlen{% endif %}</span></div>
+    </div>
+    {% if darf %}<div class="reihe aktionen">
+      <button type="button" class="knopf klein gelb" data-fig-aktion="komplett">Komplett</button>
+      <button type="button" class="knopf klein" data-fig-aktion="fehlt">Fehlt ganz</button>
+    </div>{% endif %}
+  </div>
+  {% if teile %}<details{% if f.missing %} open{% endif %}><summary>{{ teile|length }} Einzelteile</summary>
+    {{ teileliste(teile) }}</details>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro blaettern(seite, seiten) %}
+{% if seiten > 1 %}<nav class="blaettern" aria-label="Seiten">
+  {% if seite > 1 %}<a class="knopf" href="{{ qs(request, seite=seite-1) }}">Zurück</a>{% endif %}
+  <span>Seite {{ seite }} von {{ seiten }}</span>
+  {% if seite < seiten %}<a class="knopf" href="{{ qs(request, seite=seite+1) }}">Weiter</a>{% endif %}
+</nav>{% endif %}
+{% endmacro %}
+
+{% macro setformular(collections, vorwahl, katalog, wunsch) %}
+<div class="reihe" data-artwahl style="margin-bottom:1rem">
+  <label class="knopf"><input type="radio" name="art" value="lego" checked> LEGO-Set</label>
+  <label class="knopf"><input type="radio" name="art" value="fremd"> Anderer Hersteller</label>
+</div>
+<div data-art-bereich="lego">
+  {% if not katalog %}<div class="meldung warn">Der Katalog ist noch nicht geladen. Unter Verwaltung „Katalog aktualisieren“ starten, dann klappt die Suche.</div>{% endif %}
+  <label class="feld">Setnummer oder Name
+    <input type="search" data-katalogsuche placeholder="z. B. 10294 oder Titanic" autocomplete="off"></label>
+  <input type="hidden" name="set_num">
+  <div class="treffer" data-treffer></div>
+</div>
+<div data-art-bereich="fremd" hidden>
+  <div class="raster-form">
+    <label class="feld">Hersteller<input name="brand" placeholder="z. B. CaDA, BlueBrixx, Cobi"></label>
+    <label class="feld">Name<input name="name"></label>
+    <label class="feld">Nummer<input name="number"></label>
+    <label class="feld">Jahr<input name="year" inputmode="numeric"></label>
+    <label class="feld">Teile<input name="num_parts" inputmode="numeric"></label>
+    <label class="feld">Bild hochladen (optional)<input name="bild" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+    <label class="feld">oder Bild-Adresse<input name="image" type="url" placeholder="https://…"></label>
+  </div>
+</div>
+<div class="raster-form" style="margin-top:1rem">
+  <label class="feld">{% if wunsch %}Geplante Sammlung{% else %}Sammlung{% endif %}
+    <select name="collection_id">{% if wunsch %}<option value="">noch offen</option>{% endif %}
+      {% for c in collections %}<option value="{{ c.id }}" {% if c.slug == vorwahl %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+  {% if wunsch %}<label class="feld">Notiz<input name="note"></label>
+  <label class="feld">EOL-Datum (optional)<input name="eol_date" type="date"></label>
+  {% else %}
+  <label class="feld">Anzahl<input name="anzahl" type="number" min="1" max="20" value="1"></label>
+  <label class="feld">Kaufpreis (€)<input name="purchase_price" inputmode="decimal"></label>
+  <label class="feld">Kaufdatum<input name="purchase_date" type="date"></label>
+  <label class="feld">Gekauft bei<input name="purchase_location"></label>{% endif %}
+</div>
+{% endmacro %}
+
+{# was='teile' schaltet nur die Teilelisten um (eigener Cookie), sonst die Übersichten #}
+{% macro ansichtschalter(was='') %}{% set a = teileansicht if was == 'teile' else ansicht %}
+<div class="schalter" role="group" aria-label="{{ 'Ansicht der Teile' if was == 'teile' else 'Ansicht' }}">
+  <button type="button" data-ansicht="raster"{% if was %} data-ansicht-fuer="{{ was }}"{% endif %} aria-pressed="{{ 'true' if a == 'raster' else 'false' }}">{{ 'Kacheln' if was == 'teile' else 'Raster' }}</button>
+  <button type="button" data-ansicht="tabelle"{% if was %} data-ansicht-fuer="{{ was }}"{% endif %} aria-pressed="{{ 'true' if a == 'tabelle' else 'false' }}">Tabelle</button>
+</div>
+{% endmacro %}
+
+{% macro eol(r) %}{% if r.eol %}<span class="chip {{ r.eol_status }}" title="{{ 'Von dir eingetragen' if r.eol_manuell else 'Prognose aus der Community-Liste' }}">EOL {{ r.eol|datum }}{% if r.eol_status == 'bald' %}, {{ r.eol_tage }} {{ 'Tag' if r.eol_tage == 1 else 'Tage' }}{% elif r.eol_status == 'vorbei' %}, ausgelaufen{% endif %}{% if not r.eol_manuell %} *{% endif %}</span>{% endif %}{% endmacro %}
+
+{# Spaltenkopf, der per Klick sortiert: gleicher Kopf nochmal = Richtung umdrehen #}
+{% macro th(label, key, cls='') %}{% set aktiv = f.sort == key %}{% set neu = ('ab' if f.richtung == 'auf' else 'auf') if aktiv else std[key] %}
+<th class="{{ cls }}"{% if aktiv %} aria-sort="{{ 'ascending' if f.richtung == 'auf' else 'descending' }}"{% endif %}><a class="sortkopf" href="{{ qs(request, sort=key, richtung=neu, seite=None) }}" title="Nach {{ label }} sortieren">{{ label }}<i aria-hidden="true">{% if aktiv %}{{ '▲' if f.richtung == 'auf' else '▼' }}{% endif %}</i></a></th>{% endmacro %}
+
+{# Status/Tags als ankreuzbare Etiketten in einem Formular #}
+{% macro etikettwahl(liste, feld) %}<div class="etiketten">{% for x in liste %}<label class="etikett"><input type="checkbox" name="{{ feld }}" value="{{ x.id }}">{{ x.name }}</label>{% endfor %}</div>{% endmacro %}
+
+{# Eingabe für ein Feld. name: Formularname; wert: vorhandener Wert (Zeile aus field_values) oder none; auto: sofort speichern (Set-Seite) #}
+{% macro feldeingabe(f, name, wert=none, auto=false, standard=true) %}{% set a = ('data-feld="' ~ f.id ~ '"')|safe if auto else '' %}
+{% if f.type == 'auswahl' %}<label class="feld">{{ f.name }}<select name="{{ name }}" {{ a }}><option value="">–</option>
+  {% for o in f.optionen %}<option value="{{ o.id }}" {% if (wert and wert.option_id == o.id) or (not wert and standard and o.standard) %}selected{% endif %}>{{ o.name }}</option>{% endfor %}</select></label>
+{% elif f.type == 'zahl' %}<label class="feld">{{ f.name }}<input name="{{ name }}" inputmode="decimal" value="{{ feldwert(f, wert) }}" {{ a }}{% if f.system == 'exemplar' %} placeholder="#"{% endif %}></label>
+{% elif f.type == 'haken' %}<label class="haken"><input type="hidden" name="{{ name }}" value="0"><input type="checkbox" name="{{ name }}" value="1" {% if wert and wert.num %}checked{% endif %} {{ a }}> {{ f.name }}</label>
+{% else %}<label class="feld">{{ f.name }}<input name="{{ name }}" value="{{ feldwert(f, wert) }}" maxlength="500" {{ a }}></label>{% endif %}
+{% endmacro %}
+
+{% macro feldchip(f, wert) %}{% set t = feldwert(f, wert) %}{% if t %}<span class="chip {{ {'gut': 'komplett', 'warn': 'unvollstaendig'}.get(wert.color or '', '') }}" title="{{ f.name }}">{% if f.type != 'auswahl' %}{{ f.name }}{% if f.type != 'haken' %}: {{ t }}{% endif %}{% else %}{{ t }}{% endif %}</span>{% endif %}{% endmacro %}

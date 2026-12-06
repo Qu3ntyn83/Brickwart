@@ -1,0 +1,58 @@
+{% extends "base.html" %}{% import "_macros.html" as m with context %}
+{% block title %}Minifiguren – BrickVault{% endblock %}
+{% block main %}
+<div class="titelzeile"><h1>Minifiguren</h1>
+  <div class="rechts">{{ m.ansichtschalter() }}
+  {% if album.konfiguriert and album.public_url %}<a class="knopf" href="{{ album.public_url }}" target="_blank" rel="noopener">Sammelalbum öffnen</a>{% endif %}</div></div>
+<nav class="kisten" aria-label="Sammlung">
+  <a class="kiste" href="{{ qs(request, c=None, seite=None) }}" {% if f.c == 'alle' %}aria-current="true"{% endif %}><b>{{ (counts.values()|sum(attribute='qty') + album.figuren)|zahl }}</b><span>Alle</span><small>Sets und Album</small></a>
+  {% for c in collections %}<a class="kiste" href="{{ qs(request, c=c.slug, seite=None) }}" {% if f.c == c.slug %}aria-current="true"{% endif %}><b>{{ counts[c.slug].qty|zahl }}</b><span>{{ c.name }}</span><small>aus Sets</small></a>{% endfor %}
+  <a class="kiste" href="{{ qs(request, c='album', seite=None) }}" {% if f.c == 'album' %}aria-current="true"{% endif %}><b>{% if album.konfiguriert and not album.fehler %}{{ album.figuren }}{% else %}–{% endif %}</b><span>Sammelalbum</span>
+    <small>{% if not album.konfiguriert %}nicht angebunden{% elif album.fehler %}<span class="warn">nicht erreichbar</span>{% else %}Sammelfiguren{% endif %}</small></a>
+</nav>
+<form class="filter" method="get" data-auto>
+  {% if f.c != 'alle' %}<input type="hidden" name="c" value="{{ f.c }}">{% endif %}
+  {% if f.sort != 'name' %}<input type="hidden" name="sort" value="{{ f.sort }}"><input type="hidden" name="richtung" value="{{ f.richtung }}">{% endif %}
+  <input class="eingabe" type="search" name="q" value="{{ f.q }}" placeholder="Name oder fig-Nummer" aria-label="Suche">
+  <select class="eingabe" name="filter" aria-label="Filter"><option value="">Alle Figuren</option>
+    <option value="unvollstaendig" {% if f.filter == 'unvollstaendig' %}selected{% endif %}>Unvollständig</option>
+    <option value="mehrfach" {% if f.filter == 'mehrfach' %}selected{% endif %}>Mehrfach vorhanden</option></select>
+  <button class="knopf">Suchen</button>
+</form>
+<p class="klein">{{ n|zahl }} verschiedene Figuren, {{ stueck|zahl }} Stück</p>
+{% if rows %}
+{% if ansicht == 'tabelle' %}
+<div class="rollen"><table class="tabelle">
+  <thead><tr><th></th>{{ m.th('Figur', 'name') }}{{ m.th('fig-Nummer', 'nummer') }}{{ m.th('Stück', 'stueck', 'zahl') }}{{ m.th('Sets', 'sets', 'zahl') }}{{ m.th('Album', 'album', 'zahl') }}{{ m.th('Zustand', 'zustand') }}{{ m.th('Sammlungen', 'sammlungen') }}</tr></thead>
+  <tbody>{% for r in rows %}{% set ziel = '/minifiguren/' ~ r.fig_num if r.fig_num else (album.public_url or '#') %}<tr>
+    <td><a href="{{ ziel }}"><img src="{{ img(r.image) }}" alt="" loading="lazy"></a></td>
+    <td><a href="{{ ziel }}">{{ r.name }}</a></td><td class="nrz">{{ r.fig_num or r.album_key }}</td>
+    <td class="zahl">{{ r.gesamt }}</td><td class="zahl">{{ r.sets or '' }}</td><td class="zahl">{{ r.album or '' }}</td>
+    <td>{% if r.unvollstaendig %}<span class="chip unvollstaendig">{{ r.missing }} Teile fehlen</span>{% elif r.sets and r.komplett == r.sets %}<span class="chip komplett">komplett</span>{% elif r.sets %}<span class="chip offen">ungeprüft</span>{% endif %}</td>
+    <td><small>{{ r.colls }}</small></td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}
+<div class="figs">
+  {% for r in rows %}
+  <a class="fig{% if r.unvollstaendig %} unvollstaendig{% endif %}" href="{% if r.fig_num %}/minifiguren/{{ r.fig_num }}{% else %}{{ album.public_url or '#' }}{% endif %}">
+    <span class="mal">{{ r.gesamt }}×</span>
+    <img src="{{ img(r.image) }}" alt="" loading="lazy">
+    <span class="name">{{ r.name }}</span>
+    <small>{{ r.fig_num or r.album_key }}</small>
+    <span class="reihe" style="gap:.25rem">
+      {% if r.unvollstaendig %}<span class="chip unvollstaendig">{{ r.missing }} Teile fehlen</span>{% endif %}
+      {% if r.sets %}<span class="chip">{{ r.sets }} {{ 'Set' if r.sets == 1 else 'Sets' }}</span>{% endif %}
+      {% if r.album %}<span class="chip">Album {{ r.album }}×</span>{% endif %}
+    </span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{{ m.blaettern(seite, seiten) }}
+{% else %}
+<div class="blatt leer">{% if f.c == 'album' and not album.konfiguriert %}Das Sammelalbum ist nicht angebunden. {% if darf %}Die Adresse trägst du unter <a href="/verwaltung#album">Verwaltung</a> ein.{% endif %}
+  {% elif f.c == 'album' and album.fehler %}Das Sammelalbum antwortet nicht: {{ album.fehler }}
+  {% else %}Keine Figur gefunden.{% endif %}</div>
+{% endif %}
+{% endblock %}

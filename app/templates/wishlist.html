@@ -1,0 +1,93 @@
+{% extends "base.html" %}{% import "_macros.html" as m with context %}
+{% block title %}Wunschliste – BrickVault{% endblock %}
+{% macro aktionen(r) %}{% if darf %}
+<button type="button" class="knopf klein gelb" data-dialog="kauf" data-action="/wunschliste/{{ r.id }}/gekauft" data-titel="{{ r.number }} {{ r.name }}" data-coll="{{ r.collection_id or '' }}">Gekauft</button>
+<button type="button" class="knopf klein" data-dialog="aendern" data-action="/wunschliste/{{ r.id }}/bearbeiten" data-titel="{{ r.number }} {{ r.name }}"
+  data-coll="{{ r.collection_id or '' }}" data-eol="{{ r.eol_date or '' }}" data-eol-liste="{{ (r.eol|datum) if r.eol and not r.eol_manuell else '' }}" data-note="{{ r.note or '' }}">Ändern</button>
+<form method="post" action="/wunschliste/{{ r.id }}/loeschen"><button class="knopf klein">Entfernen</button></form>
+{% endif %}{% endmacro %}
+{# Die zwei günstigsten Händlerangebote eines Wunsches; der Link führt zur Vergleichsseite, Direktlinks liefert die Quelle nicht #}
+{% macro angebot(r, kurz=false) %}{% set a = ang.get(r.set_num) %}{% if a and a.top %}
+<div class="angebote">{% for o in a.top %}
+  <a class="angebot" {% if a.link %}href="{{ a.link }}" target="_blank" rel="noopener nofollow"{% endif %} title="{{ o.retailer }}: {{ o.item_price|eur }}{% if o.shipping is none %}, Versand unbekannt{% elif o.shipping %} + {{ o.shipping|eur }} Versand{% else %}, versandkostenfrei{% endif %}">
+    <b>{{ o.preis|eur }}</b><span>{{ o.retailer }}</span><small>{% if o.shipping is none %}zzgl. Versand{% elif o.shipping %}inkl. {{ o.shipping|eur }} Versand{% else %}versandfrei{% endif %}</small></a>{% endfor %}
+  {% if not kurz %}<small class="stand">{{ a.anzahl }} {{ 'Angebot' if a.anzahl == 1 else 'Angebote' }}, Stand {{ a.stand[:10]|datum }}</small>{% endif %}
+</div>{% elif a and not kurz %}<small class="stand">{% if a.fehler %}Preisabruf fehlgeschlagen{% else %}Kein Händlerangebot gefunden{% endif %}</small>{% endif %}{% endmacro %}
+{% block main %}
+<div class="titelzeile"><h1>Wunschliste</h1>
+  <div class="rechts">{{ m.ansichtschalter() }}{% if darf %}<button type="button" class="knopf gelb" data-dialog="neu">Wunsch hinzufügen</button>{% endif %}</div></div>
+{% if rows %}
+<form class="filter" method="get" data-auto>
+  <select class="eingabe" name="sort" aria-label="Sortierung">
+    {% for k, v in [('eol','Nach EOL-Datum'),('name','Nach Name'),('nummer','Nach Nummer'),('neu','Zuletzt hinzugefügt')] + ([('preis','Nach Bestpreis')] if ang_info else []) %}<option value="{{ k }}" {% if sort == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    {% if sort not in ['eol','name','nummer','neu','preis'] %}<option value="{{ sort }}" selected>Sortiert nach Spalte</option>{% endif %}</select>
+  <span class="klein">{{ rows|length }} Wünsche{% if bald %}, <b style="color:var(--orange-text)">{{ bald }} laufen in den nächsten 6 Monaten aus</b>{% endif %}</span>
+</form>
+{% if ang_info %}<form class="reihe angebotszeile" method="post" action="/verwaltung/angebote">
+  <span class="klein">{% if not ang_info.aktiv %}Händlerpreise sind in der Verwaltung ausgeschaltet.{% elif ang_info.running %}Händlerpreise werden gerade abgerufen, gleich neu laden.{% elif ang_info.error %}<b style="color:var(--orange-text)">Preisabruf abgebrochen: {{ ang_info.error }}</b>{% elif ang_info.zuletzt %}Händlerpreise für {{ ang_info.mit }} von {{ rows|length }} Wünschen, zuletzt abgerufen {{ ang_info.zuletzt[:10]|datum }} {{ ang_info.zuletzt[11:16] }} Uhr.{% else %}Händlerpreise wurden noch nicht abgerufen.{% endif %}</span>
+  {% if ang_info.aktiv and not ang_info.running %}<button class="knopf klein">Preise aktualisieren</button>{% endif %}
+</form>{% endif %}
+{% if ansicht == 'tabelle' %}
+<div class="rollen"><table class="tabelle">
+  <thead><tr><th></th>{{ m.th('Nummer', 'nummer') }}{{ m.th('Name', 'name') }}{{ m.th('Thema', 'thema') }}{{ m.th('Jahr', 'jahr', 'zahl') }}{{ m.th('Teile', 'teile', 'zahl') }}{{ m.th('EOL', 'eol') }}{% if ang_info %}{{ m.th('Günstigste Angebote', 'preis') }}{% endif %}{{ m.th('Für', 'fuer') }}{{ m.th('Notiz', 'notiz') }}<th></th></tr></thead>
+  <tbody>{% for r in rows %}<tr class="{{ r.eol_status or '' }}">
+    <td><img src="{{ img(r.image) }}" alt="" loading="lazy"></td>
+    <td class="nrz">{{ r.number }}</td><td>{{ r.name }}{% if r.owned %} <span class="chip komplett">{{ r.owned }}× vorhanden</span>{% endif %}</td>
+    <td>{% if r.brand != 'LEGO' %}{{ r.brand }}{% else %}{{ r.theme_name or '' }}{% endif %}</td>
+    <td class="zahl">{{ r.year or '' }}</td><td class="zahl">{{ r.num_parts|zahl if r.num_parts else '' }}</td>
+    <td>{{ m.eol(r) }}</td>{% if ang_info %}<td>{{ angebot(r, true) }}</td>{% endif %}<td>{{ r.coll_name or '' }}</td><td><small>{{ (r.note or '') if darf else '' }}</small></td>
+    <td><div class="reihe" style="flex-wrap:nowrap">{{ aktionen(r) }}</div></td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+{% else %}
+<div class="sets">
+  {% for r in rows %}
+  <article class="set {{ r.eol_status or '' }}">
+    <span class="nr">{{ r.number }}</span>
+    <span class="bild"><img src="{{ img(r.image) }}" alt="" loading="lazy"></span>
+    <div class="text">
+      <span class="name">{{ r.name }}</span>
+      <small>{% if r.brand != 'LEGO' %}{{ r.brand }}{% else %}{{ r.theme_name or '' }}{% endif %}{% if r.year %}, {{ r.year }}{% endif %}{% if r.num_parts %}, {{ r.num_parts|zahl }} Teile{% endif %}</small>
+      {% if r.note and darf %}<small>{{ r.note }}</small>{% endif %}
+      <span class="fuss">{{ m.eol(r) }}{% if r.coll_name %}<span class="chip">für {{ r.coll_name }}</span>{% endif %}{% if r.owned %}<span class="chip komplett">{{ r.owned }}× vorhanden</span>{% endif %}</span>
+      {% if ang_info %}{{ angebot(r) }}{% endif %}
+      <div class="reihe" style="margin-top:.4rem">{{ aktionen(r) }}</div>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% endif %}
+<p class="klein">* EOL-Datum aus einer von der Community gepflegten Liste{% if auslauf %} (Stand {{ auslauf.geladen[:10]|datum }}, {{ auslauf.zeilen|zahl }} Sets){% else %} (noch nicht geladen, siehe Verwaltung){% endif %}. Das sind Prognosen, keine Angaben von LEGO. {% if darf %}Ein eigenes Datum unter „Ändern“ hat Vorrang.{% endif %}</p>
+{% if ang_info %}<p class="klein">Händlerpreise für Neuware vom Preisvergleich <a href="https://brickfact.com/de-de" target="_blank" rel="noopener">Brickfact</a>, nur für beobachtete Händler in Deutschland und ohne Gewähr. Der Lagerbestand ist ungeprüft; ein Klick öffnet die Vergleichsseite des Sets. Bei „zzgl. Versand“ ist der Versandpreis unbekannt. Gäste sehen diese Preise nicht.</p>{% endif %}
+{% else %}<div class="blatt leer"><p>Die Wunschliste ist leer.</p>{% if darf %}<button type="button" class="knopf gelb" data-dialog="neu">Wunsch hinzufügen</button>{% endif %}</div>{% endif %}
+
+{% if darf %}
+<dialog id="kauf" style="max-width:560px"><form method="post">
+  <h2>Gekauft: <span data-titel></span></h2>
+  <p class="klein">Das Set wandert mit Teilen und Minifiguren in die gewählte Sammlung und verschwindet von der Wunschliste.</p>
+  <div class="raster-form">
+    <label class="feld">In welche Sammlung?<select name="collection_id" required>{% for c in collections %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+    <label class="feld">Kaufpreis (€)<input name="purchase_price" inputmode="decimal"></label>
+    <label class="feld">Kaufdatum<input name="purchase_date" type="date"></label>
+    <label class="feld">Gekauft bei<input name="purchase_location"></label>
+  </div>
+  <div class="feldraster" style="margin-top:.9rem">{% for x in felder if x.type == 'auswahl' %}{{ m.feldeingabe(x, 'feld_' ~ x.id) }}{% endfor %}</div>
+  <div class="reihe" style="margin-top:1rem"><button class="knopf gelb">In Sammlung übernehmen</button><button type="button" class="knopf" data-close>Abbrechen</button></div>
+</form></dialog>
+<dialog id="aendern"><form method="post">
+  <h2><span data-titel></span></h2>
+  <div class="raster-form">
+    <label class="feld">EOL-Datum<input name="eol_date" type="date"></label>
+    <label class="feld">Geplante Sammlung<select name="collection_id"><option value="">noch offen</option>{% for c in collections %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+  </div>
+  <p class="klein" data-eol-hinweis></p>
+  <label class="feld">Notiz<input name="note"></label>
+  <div class="reihe" style="margin-top:1rem"><button class="knopf gelb">Speichern</button><button type="button" class="knopf" data-close>Abbrechen</button></div>
+</form></dialog>
+<dialog id="neu" style="max-width:720px"><form method="post" action="/wunschliste/anlegen" enctype="multipart/form-data">
+  <h2>Wunsch hinzufügen</h2>
+  {{ m.setformular(collections, '', katalog, true) }}
+  <div class="reihe" style="margin-top:1rem"><button class="knopf gelb">Auf die Wunschliste</button><button type="button" class="knopf" data-close>Abbrechen</button></div>
+</form></dialog>
+{% endif %}
+{% endblock %}

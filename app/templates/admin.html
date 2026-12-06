@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}Verwaltung – BrickVault{% endblock %}
+{% block main %}
+<div class="titelzeile"><h1>Verwaltung</h1></div>
+<div class="zwei">
+  <section class="blatt">
+    <h2>Katalog</h2>
+    {% if katalog %}<p>Stand {{ katalog.geladen[:16]|replace('T', ', ') }} Uhr: {{ katalog.zeilen.sets|zahl }} Sets, {{ katalog.zeilen.minifigs|zahl }} Minifiguren, {{ katalog.zeilen.inventory_parts|zahl }} Inventarzeilen.</p>
+    {% else %}<p>Noch nicht geladen. Ohne Katalog lassen sich keine neuen LEGO-Sets anlegen.</p>{% endif %}
+    {% if kat_state.running %}<p class="meldung">Aktualisierung läuft gerade.</p>{% endif %}
+    {% if kat_state.error %}<p class="meldung warn">Letzter Versuch fehlgeschlagen: {{ kat_state.error }}</p>{% endif %}
+    <p>EOL-Liste für die Wunschliste: {% if auslauf %}Stand {{ auslauf.geladen[:10]|datum }}, {{ auslauf.zeilen|zahl }} Sets.{% else %}noch nicht geladen.{% endif %}</p>
+    {% if kat_state.retired_error %}<p class="meldung warn">EOL-Liste nicht ladbar: {{ kat_state.retired_error }}</p>{% endif %}
+    <form method="post" action="/verwaltung/katalog"><button class="knopf">Katalog aktualisieren</button></form>
+    <p class="klein" style="margin-bottom:0">Quelle sind die öffentlichen Rebrickable-Downloads, automatisch einmal pro Woche. Die Rebrickable-API wird nicht benutzt.</p>
+  </section>
+  <section class="blatt">
+    <h2>Bestand</h2>
+    <p>{{ counts.sets|zahl }} Sets, {{ counts.figuren|zahl }} Minifiguren-Einträge, {{ counts.teile|zahl }} Teilezeilen.</p>
+    <h2 id="album">Minifiguren-Sammelalbum</h2>
+    {% if not album.konfiguriert %}<p>Nicht angebunden.</p>
+    {% elif album.fehler %}<p class="meldung warn">{{ album.url }} antwortet nicht: {{ album.fehler }}</p>
+    {% else %}<p class="meldung">Verbunden: {{ album.figuren }} Figuren im Album, {{ album.wuensche }} gewünscht.</p>{% endif %}
+    <form method="post" action="/verwaltung/album">
+      <label class="feld">Adresse des Albums im Netzwerk<input name="url" type="url" value="{{ album.url }}" placeholder="http://192.168.1.50:3020"></label>
+      <label class="feld" style="margin-top:.6rem">Adresse für Links (optional)<input name="public_url" type="url" value="{{ album.public_url if album.public_url != album.url else '' }}" placeholder="https://album.example.com"></label>
+      <div class="reihe" style="margin-top:.75rem"><button class="knopf">Speichern und prüfen</button></div>
+    </form>
+    <p class="klein" style="margin-bottom:0">Über die erste Adresse liest BrickVault den Bestand, die zweite steckt hinter „Sammelalbum öffnen“. Zum Trennen die erste Adresse leeren.</p>
+  </section>
+</div>
+
+<section class="block"><div class="zwei">
+  <div class="blatt" id="sicherung">
+    <h2>Sicherung</h2>
+    {% if sich_fehler %}<p class="meldung warn">Letzte Sicherung fehlgeschlagen: {{ sich_fehler }}</p>{% endif %}
+    {% if sicherungen %}<p>{{ sicherungen|length }} {{ 'Sicherung' if sicherungen|length == 1 else 'Sicherungen' }}, die neueste vom {{ sicherungen[0].datum|datum }} ({{ '%.1f'|format(sicherungen[0].mb)|replace('.', ',') }} MB).</p>
+    {% else %}<p>Noch keine Sicherung vorhanden.</p>{% endif %}
+    <div class="reihe"><form method="post" action="/verwaltung/sicherung"><button class="knopf">Jetzt sichern</button></form>
+      {% if sicherungen %}<a class="knopf" href="/verwaltung/sicherung/{{ sicherungen[0].name }}">Neueste herunterladen</a>{% endif %}</div>
+    <p class="klein" style="margin-bottom:0">Täglich automatisch nach <code>data/backups</code>, die letzten {{ sich_behalten }} Tage bleiben. Gesichert wird der Bestand, nicht der Katalog und nicht der Bild-Cache.</p>
+  </div>
+  <div class="blatt" id="preise">
+    <h2>Marktwerte von BrickLink</h2>
+    {% if not preisinfo.aktiv %}<p>Nicht eingerichtet. Dafür die vier Zeilen <code>BL_CONSUMER_KEY</code>, <code>BL_CONSUMER_SECRET</code>, <code>BL_TOKEN_VALUE</code> und <code>BL_TOKEN_SECRET</code> in die <code>.env</code> eintragen (dieselben wie beim Sammelalbum) und den Container neu starten.</p>
+    {% else %}
+    <p>{{ preisinfo.mit_preis|zahl }} Sets mit Wert, {{ preisinfo.offen|zahl }} noch abzurufen oder älter als erlaubt.{% if preisinfo.zuletzt %} Letzter Abruf {{ preisinfo.zuletzt[:10]|datum }}.{% endif %}</p>
+    {% if preisinfo.running %}<p class="meldung">Abruf läuft gerade.</p>{% endif %}
+    {% if preisinfo.error %}<p class="meldung warn">Abruf abgebrochen: {{ preisinfo.error }}</p>{% endif %}
+    <form method="post" action="/verwaltung/preise"><button class="knopf">Preise jetzt abrufen</button></form>
+    <p class="klein" style="margin-bottom:0">Währung {{ preisinfo.waehrung }}. Heute {{ preisinfo.calls }} Anfragen an BrickLink.</p>{% endif %}
+  </div>
+  <div class="blatt" id="angebote">
+    <h2>Händlerpreise für die Wunschliste</h2>
+    <p>Je Wunsch die zwei günstigsten Neuware-Angebote vom Preisvergleich Brickfact (Markt {{ ang_info.markt }}). {{ ang_info.mit|zahl }} Sets mit Angebot{% if ang_info.zuletzt %}, zuletzt abgerufen {{ ang_info.zuletzt[:10]|datum }}{% endif %}.</p>
+    {% if ang_info.running %}<p class="meldung">Abruf läuft gerade.</p>{% endif %}
+    {% if ang_info.error %}<p class="meldung warn">Letzter Abruf abgebrochen: {{ ang_info.error }}</p>{% endif %}
+    <div class="reihe">
+      <form method="post" action="/verwaltung/angebote"><input type="hidden" name="aktion" value="schalten">{% if not ang_info.aktiv %}<input type="hidden" name="aktiv" value="1">{% endif %}
+        <button class="knopf">{{ 'Abruf ausschalten' if ang_info.aktiv else 'Abruf einschalten' }}</button></form>
+      {% if ang_info.aktiv %}<form method="post" action="/verwaltung/angebote"><button class="knopf">Jetzt abrufen</button></form>{% endif %}
+      <form method="post" action="/verwaltung/angebote"><input type="hidden" name="aktion" value="test"><button class="knopf">Verbindung testen</button></form>
+    </div>
+    <p class="klein" style="margin-bottom:0">Jedes Set wird höchstens einmal am Tag gefragt, mit zwei Sekunden Pause dazwischen. „Verbindung testen“ schickt zwei echte Anfragen und speichert nichts. Die Preise sehen nur Angemeldete. Brickfact stellt den Zugang ohne Schlüssel bereit, kann ihn aber begrenzen oder beenden; dann bleibt der letzte Stand stehen.</p>
+  </div>
+  <div class="blatt" id="aufraeumen">
+    <h2>Aufräumen</h2>
+    <p>{% if reste %}{{ reste }} Stammdatensätze gehören zu keinem Set und keinem Wunsch mehr.{% else %}Keine verwaisten Stammdaten.{% endif %}</p>
+    <form method="post" action="/verwaltung/aufraeumen"><button class="knopf" {% if not reste %}disabled{% endif %}>Verwaiste Daten entfernen</button></form>
+    {% if ohne_inv %}<p style="margin-bottom:.3rem"><b>Sets ohne Teileliste</b></p>
+    <ul style="margin:0;padding-left:1.2rem">{% for x in ohne_inv[:20] %}<li><a href="/sets/{{ x.id }}">{{ x.number }} {{ x.name }}</a></li>{% endfor %}</ul>
+    <p class="klein" style="margin-bottom:0">Im Set unter „Sammlung, Kauf und Notizen“ lässt sich das Inventar neu aus dem Katalog laden.</p>{% endif %}
+  </div>
+  <div class="blatt">
+    <h2>Verlauf</h2>
+    <p>Jede Änderung an Sets, Teilen und Figuren wird aufgezeichnet und lässt sich zurücknehmen.</p>
+    <a class="knopf" href="/verlauf">Verlauf öffnen</a>
+  </div>
+</div></section>
+
+<section class="block" id="sammlungen">
+  <div class="blatt">
+    <h2>Sammlungen</h2>
+    <div class="rollen"><table class="tabelle" style="border:0"><thead><tr><th>Name und Reihenfolge</th><th class="zahl">Sets</th><th>Löschen</th></tr></thead><tbody>
+    {% for x in colls %}<tr>
+      <td><form method="post" action="/verwaltung/sammlung" class="reihe"><input type="hidden" name="id" value="{{ x.id }}">
+        <input class="eingabe" name="name" value="{{ x.name }}" aria-label="Name" style="flex:1;min-width:150px" required>
+        <input class="eingabe" name="sort" type="number" value="{{ x.sort }}" aria-label="Position" title="Position in der Reihenfolge" style="width:5rem;flex:none">
+        <button class="knopf klein" name="aktion" value="speichern">Speichern</button></form>
+        <small>Kurzname in Adressen und beim Import: {{ x.slug }}</small></td>
+      <td class="zahl">{{ x.n|zahl }}</td>
+      <td><form method="post" action="/verwaltung/sammlung" class="reihe" style="flex-wrap:nowrap"><input type="hidden" name="id" value="{{ x.id }}">
+        {% if x.n %}<select class="eingabe" name="ziel" aria-label="Sets verschieben nach" required style="min-width:150px"><option value="">Sets verschieben nach …</option>
+          {% for z in colls if z.id != x.id %}<option value="{{ z.id }}">{{ z.name }}</option>{% endfor %}</select>{% endif %}
+        <button class="knopf klein rot" name="aktion" value="loeschen" {% if colls|length <= 1 %}disabled title="Die letzte Sammlung bleibt"{% endif %}
+          onclick="return confirm('Sammlung „{{ x.name }}“ löschen?{% if x.n %} Ihre {{ x.n }} Sets werden in die gewählte Sammlung verschoben.{% endif %}')">Löschen</button></form></td>
+    </tr>{% endfor %}
+    </tbody></table></div>
+    <form method="post" action="/verwaltung/sammlung" class="reihe" style="margin-top:.75rem">
+      <input class="eingabe" name="name" placeholder="Name der neuen Sammlung" aria-label="Name der neuen Sammlung" style="flex:1;max-width:360px" required><button class="knopf gelb" name="aktion" value="neu">Sammlung anlegen</button></form>
+    <p class="klein" style="margin-bottom:0">Beim Löschen gehen keine Sets verloren: Eine Sammlung mit Sets lässt sich nur löschen, wenn du ein Ziel für die Sets wählst.</p>
+  </div>
+</section>
+
+<section class="block" id="felder">
+  <h2>Felder je Set</h2>
+  {% if umst_bericht and not umst.offen %}
+  <details class="blatt" style="margin-bottom:.9rem"{% if umst_bericht.konflikte %} open{% endif %}>
+    <summary><b>Alte Status und Tags wurden am {{ umst_bericht.zeit[:10]|datum }} automatisch in Felder umgestellt</b>{% if umst_bericht.konflikte %}, {{ umst_bericht.konflikte|length }} Widersprüche{% endif %}</summary>
+    <div class="rollen" style="margin-top:.6rem"><table class="tabelle" style="border:0"><tbody>{% for text, n in umst_bericht.zeilen %}<tr><td>{{ text }}</td><td class="zahl">{{ n|zahl }} Sets</td></tr>{% endfor %}</tbody></table></div>
+    {% if umst_bericht.konflikte %}<p style="margin-bottom:.3rem"><b>Bitte ansehen</b></p><ul style="margin:0;padding-left:1.2rem">{% for k in umst_bericht.konflikte %}<li>{{ k }}</li>{% endfor %}</ul>{% endif %}
+    <p class="klein" style="margin-bottom:0">Der Stand davor liegt in <code>data/backups/{{ umst_bericht.sicherung }}</code>.{% if darf %} <a href="/verwaltung/sicherung/{{ umst_bericht.sicherung }}">Herunterladen</a>{% endif %}</p>
+  </details>
+  {% endif %}
+  {% if umst.offen %}
+  <div class="blatt" style="margin-bottom:.9rem;border-color:var(--orange)">
+    <h2>Alte Status und Tags in Felder umstellen</h2>
+    <p>Die automatische Umstellung beim Start ist nicht gelaufen (meist, weil die Sicherung davor fehlschlug). Es gibt noch {{ umst.alt_status|zahl }} Zuordnungen alter Klick-Status und {{ umst.alt_tags|zahl }} Tags, die eigentlich Feldwerte sind. Das würde passieren:</p>
+    <div class="rollen"><table class="tabelle" style="border:0"><tbody>{% for text, n in umst.zeilen %}<tr><td>{{ text }}</td><td class="zahl">{{ n|zahl }} Sets</td></tr>{% endfor %}</tbody></table></div>
+    {% if umst.konflikte %}<p style="margin-bottom:.3rem"><b>{{ umst.konflikte|length }} Widersprüche</b></p><ul style="margin:0;padding-left:1.2rem">{% for k in umst.konflikte %}<li>{{ k }}</li>{% endfor %}</ul>{% endif %}
+    {% if umst.unbekannt %}<p>Unbekannte Status bleiben als Tags erhalten: {{ umst.unbekannt|join(', ') }}.</p>{% endif %}
+    <p class="klein">Mehrfach vorhandene Sets bekommen dabei fortlaufende Exemplar-Nummern. Vor der Umstellung wird automatisch gesichert; zurück geht es nur über diese Sicherung.</p>
+    <form method="post" action="/verwaltung/umstellung" onsubmit="return confirm('Status und Tags jetzt in Felder umstellen?')"><button class="knopf gelb">Jetzt umstellen</button></form>
+  </div>
+  {% endif %}
+  {% for x in felder %}
+  <details class="blatt" style="margin-bottom:.6rem">
+    <summary><b>{{ x.name }}</b> <small>{{ typen[x.type] }}, bei {{ x.n|zahl }} Sets gesetzt{% if x.guest %}, für Gäste sichtbar{% endif %}{% if x.in_table %}, Spalte und Filter{% endif %}{% if x.system %}, eingebaute Funktion{% endif %}</small></summary>
+    <form method="post" action="/verwaltung/feld" class="raster-form" style="margin-top:.75rem"><input type="hidden" name="id" value="{{ x.id }}">
+      <label class="feld">Name<input name="name" value="{{ x.name }}" required></label>
+      <label class="feld">Position<input name="sort" type="number" value="{{ x.sort }}"></label>
+      <label class="haken"><input type="checkbox" name="guest" value="1" {% if x.guest %}checked{% endif %}> Für Gäste sichtbar</label>
+      <label class="haken"><input type="checkbox" name="in_table" value="1" {% if x.in_table %}checked{% endif %}> Spalte und Filter in der Set-Liste</label>
+      <div class="reihe"><button class="knopf" name="aktion" value="speichern">Speichern</button>
+        {% if not x.system %}<button class="knopf rot" name="aktion" value="loeschen" onclick="return confirm('Feld löschen? Die Werte bei {{ x.n }} Sets gehen verloren.')">Feld löschen</button>{% endif %}</div>
+    </form>
+    {% if x.system == 'set_status' %}<p class="klein">Werte mit „gilt als geprüft“ bestätigen das Set: Ohne Fehlteile zeigt es dann „komplett“.</p>{% endif %}
+    {% if x.system == 'exemplar' %}<p class="klein" style="margin-bottom:0">Wird automatisch vergeben, sobald ein Set mehrfach vorhanden ist, und lässt sich im Set ändern.</p>{% endif %}
+    {% if x.type == 'auswahl' %}
+    <div class="rollen"><table class="tabelle" style="border:0;margin-top:.5rem"><thead><tr><th>Wert</th><th class="zahl">Sets</th></tr></thead><tbody>
+    {% for o in x.optionen %}<tr><td><form method="post" action="/verwaltung/feld" class="reihe"><input type="hidden" name="id" value="{{ x.id }}"><input type="hidden" name="option_id" value="{{ o.id }}">
+      <input class="eingabe" name="name" value="{{ o.name }}" aria-label="Name" style="flex:1;min-width:130px" required>
+      <input class="eingabe" name="sort" type="number" value="{{ o.sort }}" aria-label="Position" title="Position" style="width:4.5rem;flex:none">
+      <select class="eingabe" name="color" aria-label="Farbe" style="width:auto;flex:none">{% for k, v in farben.items() %}<option value="{{ k }}" {% if o.color == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+      {% if x.system == 'set_status' %}<label class="haken"><input type="checkbox" name="confirms" value="1" {% if o.confirms %}checked{% endif %}> gilt als geprüft</label>{% endif %}
+      <label class="haken"><input type="checkbox" name="standard" value="1" {% if o.standard %}checked{% endif %}> Vorbelegung</label>
+      <button class="knopf klein" name="aktion" value="wert_speichern">Speichern</button>
+      <button class="knopf klein rot" name="aktion" value="wert_loeschen" {% if o.n %}onclick="return confirm('Wert löschen? {{ o.n }} Sets sind danach bei diesem Feld leer.')"{% endif %}>Löschen</button></form></td>
+      <td class="zahl">{{ o.n|zahl }}</td></tr>{% endfor %}
+    </tbody></table></div>
+    <form method="post" action="/verwaltung/feld" class="reihe" style="margin-top:.6rem"><input type="hidden" name="id" value="{{ x.id }}">
+      <input class="eingabe" name="name" placeholder="Neuer Wert" aria-label="Neuer Wert" style="flex:1;max-width:320px" required><button class="knopf" name="aktion" value="wert_neu">Wert anlegen</button></form>
+    {% endif %}
+  </details>
+  {% endfor %}
+  <form method="post" action="/verwaltung/feld" class="reihe blatt">
+    <input class="eingabe" name="name" placeholder="Name des neuen Felds" aria-label="Name des neuen Felds" style="flex:1;max-width:320px" required>
+    <select class="eingabe" name="type" aria-label="Art" style="width:auto;flex:none">{% for k, v in typen.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+    <button class="knopf gelb" name="aktion" value="neu">Feld anlegen</button></form>
+</section>
+
+<section class="block" id="etiketten">
+  <div class="blatt">
+    <h2>Tags</h2>
+    <div class="rollen"><table class="tabelle" style="border:0"><tbody>
+    {% for x in tags %}<tr>
+      <td><form method="post" action="/verwaltung/etikett" class="reihe"><input type="hidden" name="art" value="tag"><input type="hidden" name="id" value="{{ x.id }}">
+        <input class="eingabe" name="name" value="{{ x.name }}" aria-label="Name" style="flex:1;min-width:140px">
+        <button class="knopf klein" name="aktion" value="umbenennen">Umbenennen</button>
+        <button class="knopf klein rot" name="aktion" value="loeschen" {% if x.n %}onclick="return confirm('Tag löschen? Er hängt an {{ x.n }} Sets.')"{% endif %}>Löschen</button></form></td>
+      <td class="zahl">{{ x.n }}</td></tr>{% endfor %}
+    </tbody></table></div>
+    <form method="post" action="/verwaltung/etikett" class="reihe" style="margin-top:.75rem"><input type="hidden" name="art" value="tag">
+      <input class="eingabe" name="name" placeholder="Neuer Tag" aria-label="Neuer Tag" style="flex:1"><button class="knopf" name="aktion" value="neu">Anlegen</button></form>
+  </div>
+</section>
+
+<section class="block">
+  <h2>Importe aus BrickTracker</h2>
+  {% for lauf in reports %}
+  <details class="blatt" style="margin-bottom:.6rem" {% if loop.first %}open{% endif %}><summary><b>{{ lauf.zeit|replace('T', ', ') }} Uhr</b></summary>
+    <div class="rollen"><table class="tabelle" style="margin-top:.6rem"><thead><tr><th>Sammlung</th><th class="zahl">Sets</th><th class="zahl">Minifiguren</th><th class="zahl">Teilezeilen</th><th class="zahl">Fehlteile</th><th class="zahl">Wünsche</th></tr></thead>
+    <tbody>{% for b in lauf.berichte %}<tr><td>{{ b.sammlung }}</td><td class="zahl">{{ b.importiert.sets }} / {{ b.quelle.sets }}</td><td class="zahl">{{ b.importiert.minifiguren }} / {{ b.quelle.minifiguren }}</td>
+      <td class="zahl">{{ b.importiert.teilezeilen|zahl }} / {{ b.quelle.teilezeilen|zahl }}</td><td class="zahl">{{ b.importiert.fehlteile }} / {{ b.quelle.fehlteile }}</td><td class="zahl">{{ b.importiert.wuensche }}</td></tr>{% endfor %}</tbody></table></div>
+    <p class="klein">Jeweils importiert / in der Quelle.</p>
+    {% for b in lauf.berichte %}{% if b.hinweise or b.widersprueche %}<p><b>{{ b.sammlung }}</b></p><ul>
+      {% for h in b.hinweise %}<li>{{ h }}</li>{% endfor %}{% for w in b.widersprueche %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}{% endfor %}
+  </details>
+  {% else %}<p class="blatt">Noch kein Import gelaufen. Anleitung steht in der README.</p>{% endfor %}
+</section>
+{% endblock %}

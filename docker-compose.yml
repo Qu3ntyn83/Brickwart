@@ -1,0 +1,15 @@
+services:
+  brickvault:
+    image: ghcr.io/qu3ntyn83/brickvault:latest
+    # Lokal bauen statt Image ziehen: nächste Zeile einkommentieren
+    # build: .
+    container_name: brickvault
+    restart: unless-stopped
+    user: "1000:1000"
+    ports:
+      - "3030:8000"
+    env_file: .env
+    environment:
+      - TZ=Europe/Berlin
+    volumes:
+      - ./data:/data          # Datenbank (brickvault.db), Sicherungen, Katalog, Bilder

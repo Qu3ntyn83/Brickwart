@@ -1,0 +1,36 @@
+{% extends "base.html" %}{% import "_macros.html" as m with context %}
+{% block title %}Fehlteile – BrickVault{% endblock %}
+{% block main %}
+<div class="titelzeile"><h1>Fehlteile</h1>
+  <div class="rechts"><a class="knopf" href="/fehlteile/export.csv?c={{ f.c }}">Als CSV</a><a class="knopf" href="/fehlteile/bricklink.xml?c={{ f.c }}">BrickLink-Wunschliste</a></div></div>
+<nav class="kisten" aria-label="Sammlung">
+  <a class="kiste" href="/fehlteile" {% if f.c == 'alle' %}aria-current="true"{% endif %}><span>Alle Sammlungen</span></a>
+  {% for c in collections %}<a class="kiste" href="/fehlteile?c={{ c.slug }}" {% if f.c == c.slug %}aria-current="true"{% endif %}><span>{{ c.name }}</span></a>{% endfor %}
+</nav>
+<form class="filter" method="get" data-auto>
+  {% if f.c != 'alle' %}<input type="hidden" name="c" value="{{ f.c }}">{% endif %}
+  {% if f.sort != 'fehlt' %}<input type="hidden" name="sort" value="{{ f.sort }}"><input type="hidden" name="richtung" value="{{ f.richtung }}">{% endif %}
+  <label class="reihe" style="gap:.5rem;font-weight:650">Ersatz suchen in
+    <select class="eingabe" name="quelle" style="min-width:190px"><option value="">nicht suchen</option>
+      {% for c in collections %}<option value="{{ c.slug }}" {% if f.quelle == c.slug %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      <option value="alle" {% if f.quelle == 'alle' %}selected{% endif %}>allen Sammlungen</option></select></label>
+  {% if f.quelle %}<label class="knopf"><input type="checkbox" name="nur" value="deckbar" {% if f.nur == 'deckbar' %}checked{% endif %}> Nur Teile mit Ersatz</label>{% endif %}
+  <button class="knopf">Suchen</button>
+</form>
+{% if deckbar %}<p class="meldung{% if not deckbar.stueck %} warn{% endif %}">{% if deckbar.stueck %}{{ deckbar.stueck|zahl }} fehlende Teile ({{ deckbar.arten|zahl }} verschiedene) stecken in anderen Sets der gewählten Auswahl und sind dort vorhanden.{% else %}In der gewählten Auswahl steckt keines der fehlenden Teile.{% endif %}</p>{% endif %}
+<p class="klein">{{ n|zahl }} verschiedene Teile, {{ missing|zahl }} fehlen, {{ damaged|zahl }} beschädigt. Gleiche Teile aus mehreren Sets sind zusammengefasst.</p>
+{% if rows %}
+<div class="rollen"><table class="tabelle">
+  <thead><tr><th></th>{{ m.th('Teil', 'teil') }}{{ m.th('Farbe', 'farbe') }}{{ m.th('Fehlt', 'fehlt', 'zahl') }}{{ m.th('Defekt', 'defekt', 'zahl') }}{{ m.th('Fehlt in', 'sets') }}{% if f.quelle %}<th>Vorhanden in</th>{% endif %}</tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <td><img src="{{ img(r.image) }}" alt="" loading="lazy"></td>
+    <td><a href="{{ bricklink_part(r) or r.url or '#' }}" target="_blank" rel="noopener"><b>{{ r.part_num }}</b></a><br><small>{{ r.name }}</small></td>
+    <td><span class="farbe" style="display:inline-flex;align-items:center;gap:.35rem"><i style="width:12px;height:12px;border-radius:50%;border:1px solid #15222d;background:#{{ r.color_rgb or 'ccc' }}"></i>{{ r.color_name }}</span></td>
+    <td class="zahl">{{ r.missing or '' }}</td><td class="zahl">{{ r.damaged or '' }}</td>
+    <td>{% for s in r.in_sets[:6] %}<a class="chip" href="/sets/{{ s.id }}">{{ s.set_num }}</a> {% endfor %}{% if r.in_sets|length > 6 %}<small>+{{ r.in_sets|length - 6 }}</small>{% endif %}</td>
+    {% if f.quelle %}<td>{% for d in r.spender[:4] %}<a class="chip komplett" href="/sets/{{ d.id }}" title="{{ d.coll }}">{{ d.set_num }} · {{ d.frei }}×</a> {% endfor %}{% if r.spender|length > 4 %}<small>+{{ r.spender|length - 4 }} Sets</small>{% endif %}</td>{% endif %}
+  </tr>{% endfor %}</tbody>
+</table></div>
+{{ m.blaettern(seite, seiten) }}
+{% else %}<div class="blatt leer">Hier fehlt nichts.</div>{% endif %}
+{% endblock %}
